@@ -1,0 +1,1882 @@
+<!-- ============================================================================
+FILE: V_FormAkad.html (UNIVERSAL TERBILANG, AUTO-SAVE ON STEP 3 TRANSITION,
+            MASTER DATABASE SYNC & OVERWRITE/NEW DIALOG, BATCH DRIVE MANAGER)
+DESKRIPSI: Form Pengisian Akad Kredit 3-Step Wizard terintegrasi dua arah dengan
+            Master Database (auto-save saat klik Lanjut ke Konfirmasi, auto-load,
+            auto-check template dokumen, auto-fill tag dinamis, Timpa vs Baru).
+============================================================================ -->
+
+<style>
+  .top-navbar-bar { display: flex; justify-content: space-between; align-items: center; background: #0F172A; color: white; padding: 12px 18px; border-radius: 10px; margin-bottom: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+  
+  .wizard-steps { display: flex; justify-content: space-between; margin-bottom: 20px; background: #FFFFFF; padding: 12px; border-radius: 10px; border: 1px solid #E2E8F0; }
+  .step-item { flex: 1; text-align: center; padding: 10px; font-weight: 700; font-size: 12px; color: #94A3B8; border-bottom: 3px solid #CBD5E1; transition: 0.2s; }
+  .step-item.active { color: #0284C7; border-bottom-color: #0284C7; }
+  .step-item.done { color: #16A34A; border-bottom-color: #16A34A; }
+
+  .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(4px); display: none; justify-content: center; align-items: center; z-index: 10000; }
+  .modal-container { background: #FFFFFF; width: 92%; max-width: 1100px; height: 90vh; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-header { background: #0F172A; color: white; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { flex: 1; background: #64748B; padding: 10px; }
+  .modal-footer { background: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
+
+  .toast-alert { padding: 10px 14px; border-radius: 6px; font-size: 12px; margin-bottom: 10px; font-weight: 600; }
+  .toast-info { background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; }
+  
+  /* BANNER STATUS LOADED MASTER DATABASE */
+  .loaded-db-banner { display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #FEF3C7; border: 1px solid #F59E0B; border-left: 5px solid #D97706; color: #92400E; padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; }
+
+  /* STYLING SEARCH & COUNTER BADGE DOKUMEN */
+  .tpl-search-box { position: relative; flex: 1; }
+  .tpl-search-input { width: 100%; padding: 8px 12px 8px 34px; border-radius: 8px; border: 1px solid #CBD5E1; font-size: 12.5px; outline: none; transition: all 0.2s ease; }
+  .tpl-search-input:focus { border-color: #0284C7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15); }
+  .tpl-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #94A3B8; font-size: 13px; pointer-events: none; }
+  .tpl-badge-counter { background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+
+  .chk-item-card { display: flex; justify-content: space-between; align-items: center; background: #F8FAFC; padding: 10px 14px; border-radius: 8px; border: 1px solid #E2E8F0; transition: all 0.15s ease; }
+  .chk-item-card:hover { background: #F1F5F9; border-color: #CBD5E1; }
+
+  .doc-output-card { display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; padding: 12px 16px; border-radius: 8px; border: 1px solid #CBD5E1; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.04); transition: all 0.2s; }
+  .doc-output-card:hover { border-color: #0284C7; box-shadow: 0 4px 8px rgba(0,0,0,0.08); }
+
+  /* PROFESSIONAL CUSTOM TOAST & MODAL DIALOG STYLES */
+  .custom-toast-container { position: fixed; top: 20px; right: 20px; z-index: 20000; display: flex; flex-direction: column; gap: 10px; max-width: 380px; pointer-events: none; }
+  .custom-toast { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #FFFFFF; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2); animation: slideInToast 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes slideInToast { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .toast-success { background: #059669; border-left: 5px solid #047857; }
+  .toast-danger { background: #DC2626; border-left: 5px solid #991B1B; }
+  .toast-warning { background: #D97706; border-left: 5px solid #B45309; }
+  .toast-info { background: #0284C7; border-left: 5px solid #0369A1; }
+
+  .dialog-modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); display: none; justify-content: center; align-items: center; z-index: 20001; }
+  .dialog-modal-box { background: #FFFFFF; width: 92%; max-width: 520px; border-radius: 12px; padding: 20px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); animation: scaleUpDialog 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes scaleUpDialog { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .dialog-modal-title { font-size: 15px; font-weight: 700; color: #0F172A; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .dialog-modal-message { font-size: 12.5px; color: #475569; line-height: 1.5; margin-bottom: 16px; white-space: pre-line; }
+  .dialog-modal-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+</style>
+
+<!-- TOAST CONTAINER NOTIFIKASI -->
+<div id="custom_toast_container" class="custom-toast-container"></div>
+
+<!-- DIALOG MODAL CONFIRM / PROMPT CUSTOM -->
+<div id="custom_dialog_overlay" class="dialog-modal-overlay">
+  <div class="dialog-modal-box" style="max-width: 480px;">
+    <div class="dialog-modal-title" id="dialog_modal_title">🚨 Konfirmasi</div>
+    <div class="dialog-modal-message" id="dialog_modal_message">...</div>
+    <div id="dialog_modal_input_wrapper" style="display: none; margin-bottom: 16px;">
+      <input type="text" id="dialog_modal_input" class="form-control" style="width: 100%; padding: 8px 12px; font-size: 13px;" placeholder="...">
+    </div>
+    <div class="dialog-modal-footer">
+      <button class="btn btn-danger" id="dialog_btn_cancel" style="background:#64748B; padding: 6px 14px; font-size: 12px;" onclick="closeCustomDialog()">Batal</button>
+      <button class="btn btn-primary" id="dialog_btn_confirm" style="padding: 6px 14px; font-size: 12px;" onclick="handleCustomDialogConfirm()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- DIALOG KHUSUS: TIMPA DATA LAMA VS BIKIN DATABASE BARU -->
+<div id="save_mode_modal_overlay" class="dialog-modal-overlay">
+  <div class="dialog-modal-box" style="max-width: 550px; border-top: 5px solid #D97706;">
+    <div class="dialog-modal-title" style="color: #B45309;">⚠️ Data Sudah Tercatat di Master Database</div>
+    <div class="dialog-modal-message" id="save_mode_modal_message">
+      Data pengisian ini sudah ada di Master Database. Pilih tindakan penyimpanan sebelum masuk ke tahap Konfirmasi:
+    </div>
+    <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; font-size: 12px; color: #334155;">
+      <div><strong>🔄 Timpa Data Lama:</strong> Memperbarui isi & centang dokumen pada record yang sudah ada.</div>
+      <div style="margin-top: 5px;"><strong>➕ Bikin Database Baru:</strong> Menyimpan sebagai entri baru tanpa mengubah data lama (cocok untuk top-up / akad baru).</div>
+      <div style="margin-top: 5px;"><strong>⏭️ Lanjut Tanpa Simpan:</strong> Langsung ke Konfirmasi & cetak dokumen tanpa mengubah database.</div>
+    </div>
+    <div class="dialog-modal-footer">
+      <button class="btn btn-danger" style="background:#64748B; padding: 7px 12px; font-size: 12px;" onclick="closeSaveModeModal()">Batal</button>
+      <button class="btn btn-primary" id="btn_skip_save_step3" style="background:#475569; padding: 7px 12px; font-size: 12px;" onclick="skipSaveAndProceedToStep3()">
+        ⏭️ Lanjut Tanpa Simpan
+      </button>
+      <button class="btn btn-primary" style="background:#0284C7; padding: 7px 14px; font-size: 12px; font-weight: bold;" onclick="confirmSaveModeChoice('NEW')">
+        ➕ Bikin Database Baru
+      </button>
+      <button class="btn btn-success" style="background:#D97706; padding: 7px 14px; font-size: 12px; font-weight: bold;" onclick="confirmSaveModeChoice('OVERWRITE')">
+        🔄 Timpa Data Lama
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TOP NAVBAR BAR -->
+<div class="top-navbar-bar">
+  <div>
+    <strong style="font-size: 15px; color: #38BDF8;">📄 Generator & Form Akad Kredit</strong>
+    <div style="font-size: 11px; color: #94A3B8;">Sistem Penerbitan & Manajemen Berkas Kredit Digital</div>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button class="btn btn-primary" style="background: #0F766E; font-weight: bold; font-size: 12px; padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;" onclick="openMasterDatabaseTab()">
+      🗄️ Master Database
+    </button>
+    <button class="btn btn-primary" id="btn_toggle_output_archive" style="background: #0284C7; font-weight: bold; font-size: 12px; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;" onclick="showOutputArchiveView()">
+      📂 Hasil Output Terbitan (Drive)
+    </button>
+  </div>
+</div>
+
+<!-- ================= WIZARD FORM CONTAINER ================= -->
+<div id="wizard_form_container">
+  <!-- BANNER JIKA SEDANG MEMUAT / TERHUBUNG DENGAN RECORD MASTER DATABASE -->
+  <div id="loaded_master_banner" class="loaded-db-banner">
+    <div>
+      <strong>📂 Terhubung ke Master Database:</strong>
+      <span id="loaded_master_info_text">Memuat data...</span>
+    </div>
+    <button class="btn btn-danger" style="background: #B45309; padding: 4px 10px; font-size: 11px; font-weight: bold;" onclick="resetLoadedMasterRecordState()">
+      ✖️ Lepas & Buat Input Baru
+    </button>
+  </div>
+
+  <!-- Wizard Progress Bar Header -->
+  <div class="wizard-steps">
+    <div class="step-item active" id="badge_step_1">1. PILIH TRANSAKSI & LAMPIRAN</div>
+    <div class="step-item" id="badge_step_2">2. PENGISIAN FIELD DATA & PEJABAT</div>
+    <div class="step-item" id="badge_step_3">3. KONFIRMASI & TERBITKAN</div>
+  </div>
+
+  <div id="smart_alert_area"></div>
+
+  <!-- ================= STEP 1: PILIH TRANSAKSI & LAMPIRAN ================= -->
+  <div id="wizard_step_1" class="card">
+    <div class="card-title">🎯 Langkah 1: Tentukan Kategori Transaksi & Skim Kredit</div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Kategori Transaksi</label>
+        <select id="w_kategori" class="form-control" onchange="onCategoryOrSkimChange()">
+          <!-- Dynamic Options -->
+        </select>
+      </div>
+
+      <div class="form-group" id="group_skim_kredit">
+        <label>Skim / Loan Type</label>
+        <select id="w_skim" class="form-control" onchange="onCategoryOrSkimChange()">
+          <!-- Dynamic Options -->
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top: 16px; border-top: 2px dashed #E2E8F0; padding-top: 14px;">
+      <!-- HEADER DAFTAR TEMPLATE & BADGE COUNTER -->
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <strong style="color: #0F172A; font-size: 13px;">📋 Daftar Template Lampiran Yang Tersedia:</strong>
+          <div id="selected_tpl_count_badge" class="tpl-badge-counter">
+            📌 <span id="selected_count_text">0</span> Dokumen Dipilih
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn btn-primary" style="padding: 4px 10px; font-size: 11px;" onclick="toggleSelectAllTemplates(true)">☑️ Pilih Semua</button>
+          <button class="btn btn-danger" style="padding: 4px 10px; font-size: 11px; background:#64748B;" onclick="toggleSelectAllTemplates(false)">⏹️ Batal Semua</button>
+        </div>
+      </div>
+
+      <!-- CARI TEMPLATE DOKUMEN & INFO FILTER -->
+      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
+        <div class="tpl-search-box">
+          <span class="tpl-search-icon">🔍</span>
+          <input type="text" id="tpl_search_input" class="tpl-search-input" placeholder="Cari nama template dokumen (misal: Akad, Pengakuan Hutang, SKMHT)..." oninput="filterTemplatesBySearch()">
+        </div>
+        <button class="btn btn-danger" id="btn_clear_search" style="padding: 7px 12px; font-size: 11px; background:#94A3B8; display:none;" onclick="clearTemplateSearch()">✕ Reset Cari</button>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #64748B; margin-bottom: 10px;">
+        <span>Centang dokumen yang ingin diterbitkan. Form langkah ke-2 akan menyesuaikan isian tag sesuai dokumen terpilih.</span>
+        <span id="tpl_search_stat_text" style="font-weight: 600; color: #0284C7;"></span>
+      </div>
+      
+      <!-- CONTAINER LIST CHECKLIST TEMPLATE (SCROLLABLE) -->
+      <div id="dynamic_template_checklist" style="display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; padding-right: 4px;">
+        <div style="color: #64748B; font-size: 12px;">⏳ Memuat daftar template dari database...</div>
+      </div>
+    </div>
+
+    <div style="margin-top: 20px; text-align: right;">
+      <button class="btn btn-primary" style="padding: 10px 20px;" onclick="goToStep(2)">Lanjut ke Pengisian Data ➔</button>
+    </div>
+  </div>
+
+  <!-- ================= STEP 2: PENGISIAN FIELD DATA & PEJABAT ================= -->
+  <div id="wizard_step_2" class="card" style="display: none;">
+    <div class="card-title">📝 Langkah 2: Isikan Parameter Data Dokumen</div>
+
+    <!-- 1. Identitas Debitur -->
+    <div id="sec_identitas">
+      <strong style="color: #0284C7; font-size: 13.5px;">1. Data Debitur / Pemohon</strong>
+      <div class="form-grid" style="margin-top: 8px; margin-bottom: 16px;">
+        <div class="form-group field-tag-item" data-tag-key="NIK_DEBITUR">
+          <label>NIK Debitur (16 Digit) <span id="cif_loading_status" style="font-size: 10px; color: #0284C7;"></span></label>
+          <input type="text" id="f_nik" class="form-control" placeholder="3671000..." onblur="autoSearchCIF()">
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="NAMA_DEBITUR">
+          <label>Nama Lengkap Debitur</label>
+          <input type="text" id="f_nama" class="form-control" placeholder="Nama Debitur">
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="JENIS_DEBITUR">
+          <label>Jenis Debitur</label>
+          <select id="f_jenis_debitur" class="form-control" onchange="runSmartCheck()">
+            <option value="PERORANGAN">Perorangan</option>
+            <option value="BADAN_USAHA">Badan Usaha (PT / CV / Koperasi)</option>
+          </select>
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="NAMA_USAHA">
+          <label>Nama Usaha (Jika PT/CV)</label>
+          <input type="text" id="f_nama_usaha" class="form-control" placeholder="Contoh: UD Maju Bersama">
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="ALAMAT_DEBITUR">
+          <label>Alamat Lengkap</label>
+          <input type="text" id="f_alamat" class="form-control" placeholder="Jl. Raya No. 123...">
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="NO_TELP">
+          <label>No. Telepon / WA</label>
+          <input type="text" id="f_telp" class="form-control" placeholder="08123456789">
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Detail Rekening & Akad Kredit -->
+    <div id="sec_akad">
+      <strong style="color: #0284C7; font-size: 13.5px;">2. Detail Rekening & Akad Kredit</strong>
+      <div class="form-grid" style="margin-top: 8px; margin-bottom: 16px;">
+        <div class="form-group field-tag-item" data-tag-key="NO_PK">
+          <label>Nomor PK Kredit</label>
+          <input type="text" id="f_no_pk" class="form-control" placeholder="PK-199/2026/...">
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="NO_SPPK">
+          <label>Nomor SPPK</label>
+          <input type="text" id="f_no_sppk" class="form-control" placeholder="SPPK-199/2026/...">
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="PLAFON_TEXT">
+          <label>Nominal Plafon (Rp)</label>
+          <input type="number" id="f_plafon" class="form-control" value="100000000" oninput="updateTerbilangLivePreview()">
+          
+          <div style="margin-top: 6px; background: #F0FDF4; border: 1px solid #BBF7D0; padding: 6px 10px; border-radius: 6px;">
+            <div id="rupiah_format_preview" style="font-size: 11px; font-weight: bold; color: #15803D;">
+              Format Nominal: Rp 100.000.000,00
+            </div>
+            <div style="margin-top: 4px;">
+              <label style="font-size: 11px; color: #0369A1; font-weight: bold; cursor: pointer;">
+                <input type="checkbox" id="f_opt_terbilang" checked onchange="updateTerbilangLivePreview()"> 🔤 Sertakan Format Terbilang Otomatis
+              </label>
+              <div id="terbilang_preview_box" style="font-size: 11px; color: #166534; font-style: italic; margin-top: 2px;">
+                (Seratus Juta Rupiah)
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="TENOR_BULAN">
+          <label>Tenor (Bulan)</label>
+          <input type="number" id="f_tenor" class="form-control" value="36">
+        </div>
+        <div class="form-group field-tag-item" data-tag-key="SUKU_BUNGA">
+          <label>Suku Bunga (% p.a)</label>
+          <input type="number" step="0.01" id="f_bunga" class="form-control" value="6.00">
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Field Khusus Tambahan (Dynamic Tag Scanner) -->
+    <div id="block_dynamic_fields" style="display: none; background: #F0FDF4; border: 1px solid #BBF7D0; padding: 14px; border-radius: 6px; margin-bottom: 16px;">
+      <strong style="color: #166534; font-size: 13px;">✨ Field Khusus Tambahan (Dideteksi Otomatis dari Template Terpilih)</strong>
+      <div class="form-grid" id="dynamic_fields_container" style="margin-top: 8px;"></div>
+    </div>
+
+    <!-- 4. Pejabat Penandatangan Internal -->
+    <div id="sec_pejabat">
+      <strong style="color: #0284C7; font-size: 13.5px;">3. Pejabat Penandatangan Internal</strong>
+      <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 12px; border-radius: 6px; margin-top: 8px; margin-bottom: 16px;">
+        
+        <div class="pejabat-sub-block" data-pejabat-type="PIMPINAN">
+          <strong style="color: #0F172A; font-size: 12px;">a. Pemimpin Cabang / Pjs</strong>
+          <div class="form-grid" style="margin-top: 4px; margin-bottom: 10px;">
+            <div class="form-group">
+              <label>Nama Pemimpin</label>
+              <input type="text" id="f_pimpinan_nama" class="form-control" value="MARIA PRATHISTA RAHAYU">
+            </div>
+            <div class="form-group">
+              <label>Jabatan Pemimpin</label>
+              <input type="text" id="f_pimpinan_jabatan" class="form-control" value="Pjs Pemimpin Cabang">
+            </div>
+          </div>
+        </div>
+
+        <div class="pejabat-sub-block" data-pejabat-type="ADK">
+          <strong style="color: #0F172A; font-size: 12px;">b. Penyelia Admin Legal & Kredit (ADK)</strong>
+          <div class="form-grid" style="margin-top: 4px; margin-bottom: 10px;">
+            <div class="form-group">
+              <label>Nama ADK</label>
+              <input type="text" id="f_adk_nama" class="form-control" value="Dedi Setiawan">
+            </div>
+            <div class="form-group">
+              <label>Jabatan ADK</label>
+              <input type="text" id="f_adk_jabatan" class="form-control" value="Penyelia Admin Legal & Kredit">
+            </div>
+          </div>
+        </div>
+
+        <div class="pejabat-sub-block" data-pejabat-type="RMK">
+          <strong style="color: #0F172A; font-size: 12px;">c. Penyelia Kredit Komersial</strong>
+          <div class="form-grid" style="margin-top: 4px; margin-bottom: 10px;">
+            <div class="form-group">
+              <label>Nama Supervisor</label>
+              <input type="text" id="f_rmk_nama" class="form-control" value="Indra Wiguna Y">
+            </div>
+            <div class="form-group">
+              <label>Jabatan Supervisor</label>
+              <input type="text" id="f_rmk_jabatan" class="form-control" value="Penyelia Kredit Komersial">
+            </div>
+          </div>
+        </div>
+
+        <div class="pejabat-sub-block" data-pejabat-type="MIKRO">
+          <strong style="color: #0F172A; font-size: 12px;">d. Penyelia Kredit Mikro</strong>
+          <div class="form-grid" style="margin-top: 4px;">
+            <div class="form-group">
+              <label>Nama Mikro</label>
+              <input type="text" id="f_mikro_nama" class="form-control" value="Fermi Thomas A">
+            </div>
+            <div class="form-group">
+              <label>Jabatan Mikro</label>
+              <input type="text" id="f_mikro_jabatan" class="form-control" value="Penyelia Kredit Mikro">
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div style="margin-top: 20px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+      <button class="btn btn-danger" style="background:#64748B;" onclick="goToStep(1)">⬅️ Kembali</button>
+      <button class="btn btn-primary" id="btn_step2_lanjut_konfirmasi" style="padding: 10px 22px; font-weight: bold;" onclick="onClickLanjutKonfirmasi()">
+        Lanjut ke Konfirmasi ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= STEP 3: PREVIEW & TERBITKAN ================= -->
+  <div id="wizard_step_3" class="card" style="display: none;">
+    <div class="card-title">👁️ Langkah 3: Konfirmasi & Terbitkan Dokumen</div>
+
+    <div style="background: #E0F2FE; border: 1px solid #BAE6FD; padding: 14px; border-radius: 6px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 8px;">
+      <label style="font-weight: bold; color: #0369A1; cursor: pointer;">
+        <input type="checkbox" id="f_opt_register" checked> 💾 Catat Log Otomatis ke Master CIF Debitur & Buku Register Realisasi
+      </label>
+      <div style="font-size: 11.5px; color: #0F766E; font-weight: 600;">
+        ✅ Isian form & daftar centang template otomatis disinkronkan ke Master Database saat berpindah ke tahap ini.
+      </div>
+    </div>
+
+    <div style="text-align: center; padding: 20px 10px;">
+      <p style="font-size: 13px; color: #475569; margin-bottom: 16px;">
+        Semua data pengisian telah diverifikasi. Klik tombol di bawah untuk menerbitkan dokumen luaran Word.
+      </p>
+      <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+        <button class="btn btn-primary" style="background: #0F766E; padding: 14px 20px; font-size: 13.5px; font-weight: bold;" onclick="initiateManualSaveToMasterDatabase()">
+          🔄 Simpan Ulang ke Master Database
+        </button>
+        <button class="btn btn-success" style="padding: 14px 28px; font-size: 15px; font-weight: bold;" onclick="triggerGenerateAndShowList()">
+          📄 Terbitkan Dokumen Word
+        </button>
+      </div>
+    </div>
+
+    <!-- CONTAINER HASIL LUARAN DOKUMEN (Sesi Ini) -->
+    <div id="generated_output_section" style="display: none; margin-top: 20px; border-top: 2px dashed #CBD5E1; padding-top: 16px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <strong style="color: #0F172A; font-size: 14px;">📄 Daftar Berkas Luaran Hasil Terbitan (Word .docx):</strong>
+      </div>
+
+      <!-- LIST OF GENERATED DOCUMENTS -->
+      <div id="generated_docs_list_container"></div>
+    </div>
+
+    <div style="margin-top: 20px;">
+      <button class="btn btn-danger" style="background:#64748B;" onclick="goToStep(2)">⬅️ Kembali Edit Form</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= DEDICATED VIEW: GALERI HASIL OUTPUT DRIVE ================= -->
+<div id="view_output_archive" class="card" style="display: none;">
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; border-bottom: 2px solid #E2E8F0; padding-bottom: 12px;">
+    <div>
+      <strong style="color: #0F172A; font-size: 16px;">📂 Daftar Hasil Output Dokumen Terbitan</strong>
+      <div style="font-size: 11.5px; color: #64748B;">Membaca seluruh berkas akad yang tersimpan di Folder Output Google Drive</div>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button class="btn btn-danger" style="background:#64748B; font-size: 12px; padding: 7px 14px;" onclick="showWizardFormView()">⬅️ Kembali ke Form Input</button>
+      <button class="btn btn-primary" style="font-size: 12px; padding: 7px 14px;" onclick="loadDriveOutputFiles()">🔄 Refresh List</button>
+    </div>
+  </div>
+
+  <!-- BANNER MONITORING MEMORI & KUOTA OUTPUT DRIVE -->
+  <div id="storage_monitoring_card" style="background: #F8FAFC; border: 1px solid #CBD5E1; padding: 12px 16px; border-radius: 8px; margin-bottom: 12px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+      <strong style="font-size: 12.5px; color: #0F172A;">📊 Kapasitas Penyimpanan Output Drive:</strong>
+      <div style="font-size: 11.5px; font-weight: bold; color: #0284C7;">
+        <span id="storage_used_text">0 MB</span> / <span id="storage_limit_text">500 MB</span> (<span id="storage_pct_text">0%</span>)
+        <button style="background: none; border: none; color: #0284C7; cursor: pointer; text-decoration: underline; margin-left: 8px; font-size: 11px;" onclick="promptSetStorageLimit()">⚙️ Set Batas Limit</button>
+      </div>
+    </div>
+    
+    <!-- Progress Bar Baris -->
+    <div style="width: 100%; background: #E2E8F0; height: 10px; border-radius: 5px; overflow: hidden;">
+      <div id="storage_progress_bar" style="width: 0%; height: 100%; background: #0284C7; transition: width 0.4s ease, background-color 0.4s ease;"></div>
+    </div>
+  </div>
+
+  <!-- BANNER PERINGATAN (WARNING ALERT) SAAT MEMORI PENUH / MENDEKATI BATAS -->
+  <div id="storage_warning_alert" style="display: none; background: #FEF2F2; border: 1px solid #FECACA; padding: 12px 16px; border-radius: 8px; margin-bottom: 12px;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span style="font-size: 20px;">🚨</span>
+      <div>
+        <strong style="font-size: 13px; color: #991B1B;" id="storage_warning_title">Peringatan: Kapasitas Memori Output Hampir Penuh!</strong>
+        <div style="font-size: 11.5px; color: #7F1D1D; margin-top: 2px;">
+          Total berkas luaran sudah mencapai <strong id="storage_warning_pct">0%</strong> dari batas kuota. Silakan lakukan <strong>Hapus Permanen Berkas Lama</strong> untuk mencegah penumpukan dokumen di Google Drive.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATCH MULTI-SELECT ACTION BAR -->
+  <div style="display: flex; justify-content: space-between; align-items: center; background: #FEF2F2; border: 1px solid #FECACA; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px;">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <label style="font-size: 12px; font-weight: bold; color: #991B1B; cursor: pointer; margin: 0; display: flex; align-items: center; gap: 6px;">
+        <input type="checkbox" id="chk_select_all_archive" onchange="toggleSelectAllArchiveFiles(this.checked)"> ☑️ Pilih Semua Berkas
+      </label>
+      <span style="font-size: 11.5px; color: #7F1D1D; font-weight: 600;">(<span id="archive_selected_count">0</span> Berkas Terpilih)</span>
+    </div>
+    <button class="btn btn-danger" style="background: #DC2626; font-size: 11.5px; padding: 6px 14px; font-weight: bold;" onclick="confirmAndDeleteSelectedDriveFiles()">
+      🗑️ Hapus Permanen Terpilih
+    </button>
+  </div>
+
+  <!-- SEARCH BAR DI DRIVE ARCHIVE -->
+  <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px;">
+    <div class="tpl-search-box">
+      <span class="tpl-search-icon">🔍</span>
+      <input type="text" id="drive_archive_search_input" class="tpl-search-input" placeholder="Cari nama debitur / dokumen output di Drive..." oninput="filterDriveArchiveBySearch()">
+    </div>
+    <span id="drive_archive_stat_text" style="font-size: 12px; font-weight: 700; color: #0284C7; white-space: nowrap;"></span>
+  </div>
+
+  <!-- CONTAINER LIST OUTPUT GOOGLE DRIVE -->
+  <div id="drive_output_list_container" style="display: flex; flex-direction: column; gap: 8px; min-height: 250px; max-height: 520px; overflow-y: auto; padding-right: 4px;">
+    <div style="color: #64748B; font-size: 12.5px; text-align: center; padding: 20px;">⏳ Memuat daftar dokumen dari Google Drive...</div>
+  </div>
+</div>
+
+<!-- Modal Overlay Review Dokumen -->
+<div id="preview_modal_overlay" class="modal-overlay">
+  <div class="modal-container">
+    <div class="modal-header">
+      <div>
+        <strong style="font-size: 15px; color: #38BDF8;" id="modal_title_text">👁️ Modal Review Dokumen</strong>
+        <div style="font-size: 11px; color: #94A3B8;">Pemeriksaan & pengeditan dokumen langsung dalam aplikasi</div>
+      </div>
+      <button class="btn btn-danger" style="padding: 4px 10px; font-size: 12px;" onclick="closePreviewModal()">✕ Tutup Modal</button>
+    </div>
+    
+    <div class="modal-body">
+      <iframe id="doc_review_iframe" style="width: 100%; height: 100%; border: none; background: white; border-radius: 6px;"></iframe>
+    </div>
+
+    <div class="modal-footer">
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <button class="btn btn-danger" style="background:#64748B; font-size:12px;" onclick="closePreviewModal()">⬅️ Kembali ke Daftar</button>
+        <select id="switch_review_doc_select" class="form-control" style="font-size: 11.5px; width: 220px;" onchange="switchReviewDoc(this.value)">
+          <!-- Populated dynamically -->
+        </select>
+      </div>
+      <button class="btn btn-success" style="font-weight: bold;" onclick="triggerDirectDownloadActiveModalDoc()">📥 Download Berkas Ini (.docx)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var selectedDocIds = [];
+  var activeGeneratedDocs = [];
+  var driveOutputFilesList = [];
+  var currentRequiredTags = [];
+  var dynamicValuesMemory = {};
+  var currentActiveModalDocId = "";
+  var currentActiveModalDocName = "";
+  var dialogConfirmCallback = null;
+
+  /* STATE INTEGRASI MASTER DATABASE */
+  var activeMasterRecordId = null;
+  var activeMasterRecordLabel = "";
+  var pendingPreselectDocIds = null;
+  var pendingSaveModeContext = null;
+
+  /* HELPER NAVIGASI AMAN KE TAB V_FormAkad */
+  function navigateToFormAkadTabSafe() {
+    if (typeof loadTab === 'function') {
+      loadTab('V_FormAkad', document.getElementById('nav_V_FormAkad'));
+      return true;
+    }
+    var navCandidates = document.querySelectorAll('#nav_V_FormAkad, [onclick*="V_FormAkad"], [data-tab="form_akad"]');
+    if (navCandidates.length > 0) {
+      navCandidates[0].click();
+      return true;
+    }
+    return false;
+  }
+
+  (function initWizard() {
+    loadMasterDropdowns();
+    updateTerbilangLivePreview();
+
+    if (window._gariLoadMasterRecordHandler) {
+      window.removeEventListener('gariLoadMasterDatabaseRecord', window._gariLoadMasterRecordHandler);
+    }
+    window._gariLoadMasterRecordHandler = function(e) {
+      if (e && e.detail) {
+        applyMasterDatabaseRecordToForm(e.detail);
+      }
+    };
+    window.addEventListener('gariLoadMasterDatabaseRecord', window._gariLoadMasterRecordHandler);
+  })();
+
+  /* UTILITY NOTIFIKASI TOAST & DIALOG MODAL PROFESSIONAL */
+  function showToast(msg, type, durationMs) {
+    type = type || 'info';
+    durationMs = durationMs || 3500;
+    var container = document.getElementById('custom_toast_container');
+    if (!container) return;
+
+    var toast = document.createElement('div');
+    toast.className = 'custom-toast toast-' + type;
+    var icon = type === 'success' ? '✅' : (type === 'danger' ? '❌' : (type === 'warning' ? '⚠️' : 'ℹ️'));
+    
+    toast.innerHTML = '<span>' + icon + ' ' + msg + '</span>' +
+      '<button onclick="this.parentElement.remove()" style="background:none; border:none; color:white; cursor:pointer; font-size:14px; margin-left:12px;">✕</button>';
+    
+    container.appendChild(toast);
+    setTimeout(function() {
+      if (toast.parentElement) toast.remove();
+    }, durationMs);
+  }
+
+  function showCustomConfirm(title, message, onConfirm) {
+    document.getElementById('dialog_modal_title').innerText = title || "🚨 Konfirmasi";
+    document.getElementById('dialog_modal_message').innerText = message || "Apakah Anda yakin?";
+    document.getElementById('dialog_modal_input_wrapper').style.display = "none";
+    
+    var btnConfirm = document.getElementById('dialog_btn_confirm');
+    btnConfirm.innerText = "Ya, Lanjutkan";
+    btnConfirm.style.background = "#0284C7";
+
+    dialogConfirmCallback = function() {
+      closeCustomDialog();
+      if (typeof onConfirm === 'function') onConfirm();
+    };
+
+    document.getElementById('custom_dialog_overlay').style.display = "flex";
+  }
+
+  function showCustomPrompt(title, message, defaultValue, onConfirm) {
+    document.getElementById('dialog_modal_title').innerText = title || "⚙️ Pengaturan";
+    document.getElementById('dialog_modal_message').innerText = message || "Masukkan nilai:";
+    
+    var inpWrap = document.getElementById('dialog_modal_input_wrapper');
+    var inp = document.getElementById('dialog_modal_input');
+    inpWrap.style.display = "block";
+    inp.value = defaultValue || "";
+    
+    var btnConfirm = document.getElementById('dialog_btn_confirm');
+    btnConfirm.innerText = "Simpan";
+    btnConfirm.style.background = "#0284C7";
+
+    dialogConfirmCallback = function() {
+      var val = inp.value;
+      closeCustomDialog();
+      if (typeof onConfirm === 'function') onConfirm(val);
+    };
+
+    document.getElementById('custom_dialog_overlay').style.display = "flex";
+    setTimeout(function() { inp.focus(); }, 100);
+  }
+
+  function handleCustomDialogConfirm() {
+    if (typeof dialogConfirmCallback === 'function') {
+      dialogConfirmCallback();
+    }
+  }
+
+  function closeCustomDialog() {
+    document.getElementById('custom_dialog_overlay').style.display = "none";
+    dialogConfirmCallback = null;
+  }
+
+  /* ============================================================================
+     INTEGRASI MASTER DATABASE: SNAPSHOT, AUTO-SAVE STEP 2->3, AUTO-LOAD, TIMPA/BARU
+     ============================================================================ */
+
+  function openMasterDatabaseTab() {
+    if (typeof loadTab === 'function') {
+      loadTab('V_MasterDatabase', document.getElementById('nav_V_MasterDatabase'));
+      return;
+    }
+    var navCandidates = document.querySelectorAll('#nav_V_MasterDatabase, [onclick*="MasterDatabase"], [data-tab="master_database"]');
+    if (navCandidates.length > 0) navCandidates[0].click();
+  }
+
+  /**
+   * Mengumpulkan seluruh data form standar, pejabat, centang dokumen, & tag dinamis
+   */
+  function collectCurrentFormSnapshot() {
+    document.querySelectorAll('.dynamic_input_field').forEach(function(input) {
+      var tagKey = input.getAttribute('data-dyn-tag');
+      if (tagKey) dynamicValuesMemory[tagKey] = input.value;
+    });
+
+    var checkedDocIds = [];
+    document.querySelectorAll('.tpl_checkbox_item:checked').forEach(function(cb) {
+      if (cb.value && cb.value.trim() !== "") checkedDocIds.push(cb.value.trim());
+    });
+
+    var userSession = JSON.parse(localStorage.getItem('gari_user_session') || '{}');
+
+    var formData = {
+      f_nik: document.getElementById('f_nik') ? document.getElementById('f_nik').value : "",
+      f_nama: document.getElementById('f_nama') ? document.getElementById('f_nama').value : "",
+      f_jenis_debitur: document.getElementById('f_jenis_debitur') ? document.getElementById('f_jenis_debitur').value : "PERORANGAN",
+      f_nama_usaha: document.getElementById('f_nama_usaha') ? document.getElementById('f_nama_usaha').value : "",
+      f_alamat: document.getElementById('f_alamat') ? document.getElementById('f_alamat').value : "",
+      f_telp: document.getElementById('f_telp') ? document.getElementById('f_telp').value : "",
+      f_no_pk: document.getElementById('f_no_pk') ? document.getElementById('f_no_pk').value : "",
+      f_no_sppk: document.getElementById('f_no_sppk') ? document.getElementById('f_no_sppk').value : "",
+      f_plafon: document.getElementById('f_plafon') ? document.getElementById('f_plafon').value : "0",
+      f_opt_terbilang: document.getElementById('f_opt_terbilang') ? document.getElementById('f_opt_terbilang').checked : true,
+      f_tenor: document.getElementById('f_tenor') ? document.getElementById('f_tenor').value : "36",
+      f_bunga: document.getElementById('f_bunga') ? document.getElementById('f_bunga').value : "6.00",
+      f_pimpinan_nama: document.getElementById('f_pimpinan_nama') ? document.getElementById('f_pimpinan_nama').value : "",
+      f_pimpinan_jabatan: document.getElementById('f_pimpinan_jabatan') ? document.getElementById('f_pimpinan_jabatan').value : "",
+      f_adk_nama: document.getElementById('f_adk_nama') ? document.getElementById('f_adk_nama').value : "",
+      f_adk_jabatan: document.getElementById('f_adk_jabatan') ? document.getElementById('f_adk_jabatan').value : "",
+      f_rmk_nama: document.getElementById('f_rmk_nama') ? document.getElementById('f_rmk_nama').value : "",
+      f_rmk_jabatan: document.getElementById('f_rmk_jabatan') ? document.getElementById('f_rmk_jabatan').value : "",
+      f_mikro_nama: document.getElementById('f_mikro_nama') ? document.getElementById('f_mikro_nama').value : "",
+      f_mikro_jabatan: document.getElementById('f_mikro_jabatan') ? document.getElementById('f_mikro_jabatan').value : "",
+      dynamicValues: Object.assign({}, dynamicValuesMemory)
+    };
+
+    return {
+      userId: userSession.userId || userSession.nama || "GARI_USER",
+      nik: formData.f_nik,
+      namaDebitur: formData.f_nama || "DEBITUR",
+      jenisDebitur: formData.f_jenis_debitur,
+      namaUsaha: formData.f_nama_usaha,
+      noPk: formData.f_no_pk,
+      noSppk: formData.f_no_sppk,
+      kategori: document.getElementById('w_kategori') ? document.getElementById('w_kategori').value : "ALL",
+      skim: document.getElementById('w_skim') ? document.getElementById('w_skim').value : "ALL",
+      plafon: parseFloat(formData.f_plafon) || 0,
+      tenor: parseInt(formData.f_tenor) || 0,
+      sukuBunga: parseFloat(formData.f_bunga) || 0,
+      selectedDocIds: checkedDocIds,
+      formData: formData
+    };
+  }
+
+  /**
+   * Otomatis berjalan saat tombol "Lanjut ke Konfirmasi ➔" di Step 2 diklik:
+   * - Data baru -> otomatis simpan ke Master Database & masuk ke Step 3.
+   * - Data lama / duplikat NIK atau No. PK -> tampilkan pilihan Timpa Data Lama / Bikin Baru / Lanjut Tanpa Simpan.
+   */
+  function onClickLanjutKonfirmasi() {
+    var snapshot = collectCurrentFormSnapshot();
+
+    if ((!snapshot.namaDebitur || snapshot.namaDebitur === "DEBITUR") && !snapshot.nik && !snapshot.noPk) {
+      showToast("Isikan minimal Nama Debitur atau NIK sebelum lanjut ke konfirmasi!", "warning");
+      return;
+    }
+
+    var btnNext = document.getElementById('btn_step2_lanjut_konfirmasi');
+    if (btnNext) {
+      btnNext.disabled = true;
+      btnNext.innerText = "⏳ Menyinkronkan...";
+    }
+
+    var restoreBtn = function() {
+      if (btnNext) {
+        btnNext.disabled = false;
+        btnNext.innerText = "Lanjut ke Konfirmasi ➔";
+      }
+    };
+
+    // Kasus 1: Record dimuat dari Master Database (sudah punya activeMasterRecordId)
+    if (activeMasterRecordId) {
+      restoreBtn();
+      pendingSaveModeContext = {
+        snapshot: snapshot,
+        targetRecordId: activeMasterRecordId,
+        goStep3After: true
+      };
+      var skipBtn = document.getElementById('btn_skip_save_step3');
+      if (skipBtn) skipBtn.style.display = "inline-flex";
+
+      document.getElementById('save_mode_modal_message').innerText =
+        "Data ini terhubung dengan Master Database milik \"" + activeMasterRecordLabel + "\" (" + activeMasterRecordId + ").\n\nPilih tindakan penyimpanan sebelum masuk ke tahap Konfirmasi:";
+      document.getElementById('save_mode_modal_overlay').style.display = "flex";
+      return;
+    }
+
+    // Kasus 2: Input manual -> cek apakah NIK atau Nomor PK sudah ada di Master Database
+    google.script.run
+      .withSuccessHandler(function(dupRes) {
+        restoreBtn();
+        if (dupRes && dupRes.exists) {
+          pendingSaveModeContext = {
+            snapshot: snapshot,
+            targetRecordId: dupRes.matchedRecordId,
+            goStep3After: true
+          };
+          var skipBtn = document.getElementById('btn_skip_save_step3');
+          if (skipBtn) skipBtn.style.display = "inline-flex";
+
+          document.getElementById('save_mode_modal_message').innerText =
+            "Ditemukan data tersimpan dengan " + dupRes.matchReason + ":\n" +
+            "• Nama: " + dupRes.matchedNama + "\n" +
+            "• NIK: " + dupRes.matchedNik + " | No. PK: " + dupRes.matchedNoPk + "\n\n" +
+            "Apakah ingin menimpa data lama atau membuat entri database baru?";
+          document.getElementById('save_mode_modal_overlay').style.display = "flex";
+        } else {
+          // Belum pernah tersimpan -> langsung simpan otomatis & pindah ke Step 3
+          executeSaveToMasterDatabase("NEW", null, snapshot, true);
+        }
+      })
+      .withFailureHandler(function() {
+        restoreBtn();
+        goToStep(3);
+      })
+      .checkDuplicateMasterAkad(snapshot.nik, snapshot.noPk, null);
+  }
+
+  /**
+   * Tombol simpan ulang manual di Step 3 (jika user mengedit ulang)
+   */
+  function initiateManualSaveToMasterDatabase() {
+    var snapshot = collectCurrentFormSnapshot();
+
+    if ((!snapshot.namaDebitur || snapshot.namaDebitur === "DEBITUR") && !snapshot.nik && !snapshot.noPk) {
+      showToast("Isikan minimal Nama Debitur atau NIK sebelum menyimpan!", "warning");
+      return;
+    }
+
+    if (activeMasterRecordId) {
+      pendingSaveModeContext = {
+        snapshot: snapshot,
+        targetRecordId: activeMasterRecordId,
+        goStep3After: false
+      };
+      var skipBtn = document.getElementById('btn_skip_save_step3');
+      if (skipBtn) skipBtn.style.display = "none";
+
+      document.getElementById('save_mode_modal_message').innerText =
+        "Record Master Database \"" + activeMasterRecordLabel + "\" (" + activeMasterRecordId + ") sudah ada.\n\nApakah Anda ingin menimpa data lama atau menyimpannya sebagai database baru?";
+      document.getElementById('save_mode_modal_overlay').style.display = "flex";
+    } else {
+      executeSaveToMasterDatabase("NEW", null, snapshot, false);
+    }
+  }
+
+  function closeSaveModeModal() {
+    document.getElementById('save_mode_modal_overlay').style.display = "none";
+    pendingSaveModeContext = null;
+  }
+
+  function skipSaveAndProceedToStep3() {
+    closeSaveModeModal();
+    goToStep(3);
+  }
+
+  function confirmSaveModeChoice(mode) {
+    if (!pendingSaveModeContext) {
+      closeSaveModeModal();
+      return;
+    }
+    var ctx = pendingSaveModeContext;
+    closeSaveModeModal();
+    executeSaveToMasterDatabase(mode, ctx.targetRecordId, ctx.snapshot, ctx.goStep3After);
+  }
+
+  function executeSaveToMasterDatabase(saveMode, targetRecordId, snapshot, goStep3After) {
+    snapshot.saveMode = saveMode;
+    snapshot.targetRecordId = targetRecordId;
+
+    showToast(saveMode === "OVERWRITE" ? "Memperbarui data di Master Database..." : "Menyimpan otomatis ke Master Database...", "info", 2200);
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) {
+          activeMasterRecordId = res.idRecord;
+          activeMasterRecordLabel = snapshot.namaDebitur;
+          updateLoadedMasterBanner();
+          showToast(res.message, "success");
+        } else {
+          showToast(res ? res.message : "Gagal menyimpan ke Master Database.", "danger");
+        }
+        if (goStep3After) goToStep(3);
+      })
+      .withFailureHandler(function(err) {
+        showToast("Error Server Master Database: " + err.message, "danger");
+        if (goStep3After) goToStep(3);
+      })
+      .saveOrUpdateMasterDatabaseAkad(snapshot);
+  }
+
+  /**
+   * Mengisi otomatis seluruh Form Akad + centang template dokumen dari record Master Database.
+   * Jika DOM V_FormAkad belum terpasang (user masih berada di tab V_MasterDatabase),
+   * record disimpan sementara di localStorage dan tab V_FormAkad dimuat terlebih dahulu.
+   */
+  window.applyMasterDatabaseRecordToForm = function(rec) {
+    if (!rec) return;
+
+    if (!document.getElementById('wizard_form_container')) {
+      try {
+        localStorage.setItem('gari_pending_load_akad', JSON.stringify(rec));
+      } catch (e) {
+        console.warn("Gagal menyimpan pending record ke localStorage:", e);
+      }
+      navigateToFormAkadTabSafe();
+      return;
+    }
+
+    showWizardFormView();
+
+    activeMasterRecordId = rec.idRecord || null;
+    activeMasterRecordLabel = rec.namaDebitur || "Debitur";
+    updateLoadedMasterBanner();
+
+    var fd = rec.formData || {};
+
+    // 1. Pulihkan memori tag dinamis terlebih dahulu
+    dynamicValuesMemory = Object.assign({}, fd.dynamicValues || {});
+
+    // 2. Isi seluruh field standar & pejabat
+    var setVal = function(id, val) {
+      var el = document.getElementById(id);
+      if (el && val !== undefined && val !== null) el.value = val;
+    };
+
+    setVal('f_nik', fd.f_nik !== undefined ? fd.f_nik : rec.nik);
+    setVal('f_nama', fd.f_nama !== undefined ? fd.f_nama : rec.namaDebitur);
+    setVal('f_jenis_debitur', fd.f_jenis_debitur || rec.jenisDebitur || 'PERORANGAN');
+    setVal('f_nama_usaha', fd.f_nama_usaha !== undefined ? fd.f_nama_usaha : rec.namaUsaha);
+    setVal('f_alamat', fd.f_alamat || '');
+    setVal('f_telp', fd.f_telp || '');
+    setVal('f_no_pk', fd.f_no_pk !== undefined ? fd.f_no_pk : rec.noPk);
+    setVal('f_no_sppk', fd.f_no_sppk !== undefined ? fd.f_no_sppk : rec.noSppk);
+    setVal('f_plafon', fd.f_plafon !== undefined ? fd.f_plafon : rec.plafon);
+    setVal('f_tenor', fd.f_tenor !== undefined ? fd.f_tenor : rec.tenor);
+    setVal('f_bunga', fd.f_bunga !== undefined ? fd.f_bunga : rec.sukuBunga);
+
+    if (document.getElementById('f_opt_terbilang') && fd.f_opt_terbilang !== undefined) {
+      document.getElementById('f_opt_terbilang').checked = !!fd.f_opt_terbilang;
+    }
+
+    setVal('f_pimpinan_nama', fd.f_pimpinan_nama);
+    setVal('f_pimpinan_jabatan', fd.f_pimpinan_jabatan);
+    setVal('f_adk_nama', fd.f_adk_nama);
+    setVal('f_adk_jabatan', fd.f_adk_jabatan);
+    setVal('f_rmk_nama', fd.f_rmk_nama);
+    setVal('f_rmk_jabatan', fd.f_rmk_jabatan);
+    setVal('f_mikro_nama', fd.f_mikro_nama);
+    setVal('f_mikro_jabatan', fd.f_mikro_jabatan);
+
+    updateTerbilangLivePreview();
+    runSmartCheck();
+
+    // 3. Set Kategori & Skim (pastikan option tersedia sebelum dipilih), lalu tandai Doc ID tercentang
+    pendingPreselectDocIds = Array.isArray(rec.selectedDocIds) ? rec.selectedDocIds.slice() : null;
+
+    var katEl = document.getElementById('w_kategori');
+    var skimEl = document.getElementById('w_skim');
+    if (katEl && rec.kategori) {
+      if (!Array.from(katEl.options).some(function(o) { return o.value === rec.kategori; })) {
+        katEl.innerHTML += '<option value="' + rec.kategori + '">' + rec.kategori + '</option>';
+      }
+      katEl.value = rec.kategori;
+    }
+    if (skimEl && rec.skim) {
+      if (!Array.from(skimEl.options).some(function(o) { return o.value === rec.skim; })) {
+        skimEl.innerHTML += '<option value="' + rec.skim + '">' + rec.skim + '</option>';
+      }
+      skimEl.value = rec.skim;
+    }
+
+    // Muat ulang checklist template & terapkan centang otomatis
+    onCategoryOrSkimChange();
+
+    goToStep(1);
+    localStorage.removeItem('gari_pending_load_akad');
+    showToast("Data \"" + activeMasterRecordLabel + "\" dimuat! Template dokumen & seluruh field terisi otomatis.", "success", 4200);
+  };
+
+  function updateLoadedMasterBanner() {
+    var banner = document.getElementById('loaded_master_banner');
+    var txt = document.getElementById('loaded_master_info_text');
+    if (!banner || !txt) return;
+
+    if (activeMasterRecordId) {
+      txt.innerText = activeMasterRecordLabel + " (" + activeMasterRecordId + ") — Siap disesuaikan & disimpan ulang.";
+      banner.style.display = "flex";
+    } else {
+      banner.style.display = "none";
+    }
+  }
+
+  function resetLoadedMasterRecordState() {
+    activeMasterRecordId = null;
+    activeMasterRecordLabel = "";
+    pendingPreselectDocIds = null;
+    updateLoadedMasterBanner();
+    showToast("Mode input baru aktif. Data berikutnya akan disimpan sebagai entri baru.", "info");
+  }
+
+  /* ALGORITMA REKURSIF TERBILANG INDONESIA */
+  function terbilangIndonesian(angka) {
+    var num = Math.floor(Math.abs(Number(angka) || 0));
+    if (num === 0) return "Nol Rupiah";
+
+    var bil = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+
+    function toWords(n) {
+      if (n < 12) return bil[n];
+      if (n < 20) return toWords(n - 10) + " Belas";
+      if (n < 100) return toWords(Math.floor(n / 10)) + " Puluh" + (n % 10 !== 0 ? " " + toWords(n % 10) : "");
+      if (n < 200) return "Seratus" + (n - 100 !== 0 ? " " + toWords(n - 100) : "");
+      if (n < 1000) return toWords(Math.floor(n / 100)) + " Ratus" + (n % 100 !== 0 ? " " + toWords(n % 100) : "");
+      if (n < 2000) return "Seribu" + (n - 1000 !== 0 ? " " + toWords(n - 1000) : "");
+      if (n < 1000000) return toWords(Math.floor(n / 1000)) + " Ribu" + (n % 1000 !== 0 ? " " + toWords(n % 1000) : "");
+      if (n < 1000000000) return toWords(Math.floor(n / 1000000)) + " Juta" + (n % 1000000 !== 0 ? " " + toWords(n % 1000000) : "");
+      if (n < 1000000000000) return toWords(Math.floor(n / 1000000000)) + " Miliar" + (n % 1000000000 !== 0 ? " " + toWords(n % 1000000000) : "");
+      if (n < 1000000000000000) return toWords(Math.floor(n / 1000000000000)) + " Triliun" + (n % 1000000000000 !== 0 ? " " + toWords(n % 1000000000000) : "");
+      return "";
+    }
+
+    return toWords(num).trim() + " Rupiah";
+  }
+
+  function updateTerbilangLivePreview() {
+    var val = document.getElementById('f_plafon') ? document.getElementById('f_plafon').value : 0;
+    var isChecked = document.getElementById('f_opt_terbilang') ? document.getElementById('f_opt_terbilang').checked : false;
+    var box = document.getElementById('terbilang_preview_box');
+    var rBox = document.getElementById('rupiah_format_preview');
+    if (!box || !rBox) return;
+
+    rBox.innerText = "Format Nominal: " + formatRupiah(val);
+
+    if (isChecked && val > 0) {
+      var tTeks = terbilangIndonesian(val);
+      box.innerText = "(" + tTeks + ")";
+      box.style.display = "block";
+    } else {
+      box.innerText = "";
+      box.style.display = "none";
+    }
+  }
+
+  function formatRupiah(angka) {
+    var number = parseFloat(angka) || 0;
+    return "Rp " + number.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  /* NAVIGASI SWITCH VIEW BETWEEN WIZARD & OUTPUT ARCHIVE (DOM-SAFE) */
+  function showOutputArchiveView() {
+    var wizEl = document.getElementById('wizard_form_container');
+    var arcEl = document.getElementById('view_output_archive');
+    if (!wizEl || !arcEl) {
+      navigateToFormAkadTabSafe();
+      return;
+    }
+    wizEl.style.display = 'none';
+    arcEl.style.display = 'block';
+    loadDriveOutputFiles();
+  }
+
+  function showWizardFormView() {
+    var arcEl = document.getElementById('view_output_archive');
+    var wizEl = document.getElementById('wizard_form_container');
+    if (!arcEl || !wizEl) {
+      navigateToFormAkadTabSafe();
+      return;
+    }
+    arcEl.style.display = 'none';
+    wizEl.style.display = 'block';
+  }
+  window.showWizardFormView = showWizardFormView;
+
+  /* FETCH MEMBACA SEMUA FILE DARI FOLDER OUTPUT GOOGLE DRIVE (WITH STORAGE MONITORING UI) */
+  function loadDriveOutputFiles() {
+    var container = document.getElementById('drive_output_list_container');
+    if (!container) return;
+    container.innerHTML = '<div style="color:#0284C7; font-size:12.5px; text-align:center; padding:30px;">⏳ Membaca seluruh dokumen terbitan & kapasitas memori dari Drive...</div>';
+
+    var chkMain = document.getElementById('chk_select_all_archive');
+    if (chkMain) chkMain.checked = false;
+    updateArchiveSelectedCount();
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        var targetContainer = document.getElementById('drive_output_list_container');
+        if (!targetContainer) return;
+
+        if (res && res.success) {
+          driveOutputFilesList = res.files || [];
+          renderDriveArchiveList(driveOutputFilesList);
+          populateReviewSelectDropdownFromDrive(driveOutputFilesList);
+
+          var pBar = document.getElementById('storage_progress_bar');
+          var usedTxt = document.getElementById('storage_used_text');
+          var limitTxt = document.getElementById('storage_limit_text');
+          var pctTxt = document.getElementById('storage_pct_text');
+          var warnBox = document.getElementById('storage_warning_alert');
+          var warnTitle = document.getElementById('storage_warning_title');
+          var warnPct = document.getElementById('storage_warning_pct');
+
+          if (usedTxt) usedTxt.innerText = res.totalFormatted || "0 MB";
+          if (limitTxt) limitTxt.innerText = res.limitFormatted || "500 MB";
+          if (pctTxt) pctTxt.innerText = (res.usagePercentage || 0) + "%";
+
+          if (pBar) {
+            pBar.style.width = Math.min(res.usagePercentage || 0, 100) + "%";
+            if (res.isExceeded) pBar.style.backgroundColor = "#DC2626";
+            else if (res.isWarning) pBar.style.backgroundColor = "#D97706";
+            else pBar.style.backgroundColor = "#0284C7";
+          }
+
+          if (warnBox) {
+            if (res.isExceeded) {
+              warnBox.style.display = "block";
+              if (warnTitle) warnTitle.innerText = "🚨 KAPASITAS PENYIMPANAN OUTPUT MELAMPAUI BATAS KUOTA!";
+              if (warnPct) warnPct.innerText = res.usagePercentage + "% (" + res.totalFormatted + " / " + res.limitFormatted + ")";
+            } else if (res.isWarning) {
+              warnBox.style.display = "block";
+              if (warnTitle) warnTitle.innerText = "⚠️ Peringatan: Kapasitas Memori Output Hampir Penuh!";
+              if (warnPct) warnPct.innerText = res.usagePercentage + "%";
+            } else {
+              warnBox.style.display = "none";
+            }
+          }
+        } else {
+          targetContainer.innerHTML = '<div style="color:#EF4444; font-size:12.5px; text-align:center; padding:20px;">❌ ' + ((res && res.message) || "Gagal memuat dokumen Drive.") + '</div>';
+        }
+      })
+      .withFailureHandler(function(err) {
+        var targetContainer = document.getElementById('drive_output_list_container');
+        if (targetContainer) {
+          targetContainer.innerHTML = '<div style="color:#EF4444; font-size:12.5px; text-align:center; padding:20px;">❌ Error Server Drive: ' + err.message + '</div>';
+        }
+      })
+      .getAllOutputDocumentsFromDrive();
+  }
+
+  function promptSetStorageLimit() {
+    showCustomPrompt(
+      "⚙️ Set Batas Kuota Output", 
+      "Masukkan batas maksimal kuota penyimpanan output dalam MB (contoh: 500 untuk 500 MB, 1024 untuk 1 GB):", 
+      "500", 
+      function(newLimit) {
+        if (newLimit !== null && newLimit.trim() !== "") {
+          var num = parseInt(newLimit);
+          if (isNaN(num) || num <= 0) {
+            showToast("Masukkan angka batas MB yang valid!", "warning");
+            return;
+          }
+          google.script.run
+            .withSuccessHandler(function(res) {
+              showToast(res.message, "success");
+              loadDriveOutputFiles();
+            })
+            .setOutputStorageLimit(num);
+        }
+      }
+    );
+  }
+
+  function renderDriveArchiveList(files) {
+    var container = document.getElementById('drive_output_list_container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    var statText = document.getElementById('drive_archive_stat_text');
+    if (statText) statText.innerText = "Total: " + files.length + " Berkas";
+
+    if (!files || files.length === 0) {
+      container.innerHTML = '<div style="color:#64748B; font-size:12.5px; text-align:center; padding:30px; background:#F8FAFC; border-radius:8px; border:1px solid #E2E8F0;">📭 Belum ada dokumen hasil terbitan di Folder Output Drive.</div>';
+      updateArchiveSelectedCount();
+      return;
+    }
+
+    files.forEach(function(f) {
+      var cleanName = (f.name || "").replace(/"/g, '&quot;');
+      container.innerHTML += 
+        '<div class="doc-output-card archive-doc-item" data-doc-name="' + cleanName.toLowerCase() + '">' +
+          '<div style="display:flex; align-items:center; gap:12px;">' +
+            '<input type="checkbox" class="archive_file_checkbox" value="' + f.id + '" onchange="updateArchiveSelectedCount()">' +
+            '<div>' +
+              '<strong style="font-size:13.5px; color:#0F172A;">📄 ' + f.name + '</strong>' +
+              '<div style="font-size:11px; color:#64748B; margin-top:3px; display:flex; gap:12px;">' +
+                '<span>📅 Dibuat: ' + f.createdDate + '</span>' +
+                '<span>📦 Ukuran: ' + f.size + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">' +
+            '<button class="btn btn-primary" style="padding:5px 10px; font-size:11px;" onclick="openReviewModal(\'' + f.id + '\', \'' + cleanName + '\')">👁️ Intip</button>' +
+            '<button class="btn btn-success" style="padding:5px 10px; font-size:11px; font-weight:bold;" onclick="triggerDirectDownloadDocx(\'' + f.id + '\', \'' + cleanName + '\')">📥 Download</button>' +
+            '<button class="btn btn-danger" style="padding:5px 10px; font-size:11px; background:#EF4444;" onclick="confirmAndDeleteDriveFile(\'' + f.id + '\', \'' + cleanName + '\')">🗑️ Hapus Permanen</button>' +
+          '</div>' +
+        '</div>';
+    });
+
+    updateArchiveSelectedCount();
+  }
+
+  function filterDriveArchiveBySearch() {
+    var searchInput = document.getElementById('drive_archive_search_input');
+    var query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+    var cards = document.querySelectorAll('.archive-doc-item');
+    var visibleCount = 0;
+
+    cards.forEach(function(card) {
+      var docName = card.getAttribute('data-doc-name') || '';
+      if (!query || docName.indexOf(query) !== -1) {
+        card.style.display = 'flex';
+        visibleCount++;
+      } else {
+        card.style.display = 'none';
+      }
+    });
+
+    var statText = document.getElementById('drive_archive_stat_text');
+    if (statText) statText.innerText = "Menampilkan " + visibleCount + " dari " + cards.length + " Berkas";
+  }
+
+  function toggleSelectAllArchiveFiles(selectState) {
+    var cards = document.querySelectorAll('.archive-doc-item');
+    cards.forEach(function(card) {
+      if (card.style.display !== 'none') {
+        var cb = card.querySelector('.archive_file_checkbox');
+        if (cb) cb.checked = selectState;
+      }
+    });
+    updateArchiveSelectedCount();
+  }
+
+  function updateArchiveSelectedCount() {
+    var checkedBoxes = document.querySelectorAll('.archive_file_checkbox:checked');
+    var countText = document.getElementById('archive_selected_count');
+    if (countText) countText.innerText = checkedBoxes.length;
+  }
+
+  function confirmAndDeleteSelectedDriveFiles() {
+    var checkedBoxes = document.querySelectorAll('.archive_file_checkbox:checked');
+    if (checkedBoxes.length === 0) {
+      showToast("Pilih minimal satu berkas dokumen untuk dihapus!", "warning");
+      return;
+    }
+
+    var selectedIds = [];
+    checkedBoxes.forEach(function(cb) {
+      if (cb.value) selectedIds.push(cb.value.trim());
+    });
+
+    var confirmMsg = "Apakah Anda yakin ingin MENGHAPUS PERMANEN " + selectedIds.length + " berkas terpilih dari Google Drive?\n\nBerkas tidak akan masuk ke folder sampah dan tidak dapat dikembalikan!";
+    
+    showCustomConfirm("🚨 Hapus " + selectedIds.length + " Dokumen Selamanya?", confirmMsg, function() {
+      showToast("Menghapus permanen " + selectedIds.length + " berkas dari Google Drive...", "info", 4000);
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, "success");
+
+            var prevLen = activeGeneratedDocs.length;
+            activeGeneratedDocs = activeGeneratedDocs.filter(function(d) {
+              return selectedIds.indexOf(d.docId) === -1;
+            });
+            if (activeGeneratedDocs.length !== prevLen) {
+              renderGeneratedDocsList(activeGeneratedDocs);
+            }
+
+            loadDriveOutputFiles();
+          } else {
+            showToast(res ? res.message : "Gagal menghapus berkas terpilih.", "danger");
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast("Error Server Hapus: " + err.message, "danger");
+        })
+        .deleteBatchOutputDocumentsPermanently(selectedIds);
+    });
+  }
+
+  function confirmAndDeleteDriveFile(fileId, fileName) {
+    if (!fileId) return;
+    var confirmMsg = "Apakah Anda yakin ingin MENGHAPUS PERMANEN berkas berikut dari Google Drive?\n\n\"" + fileName + "\"\n\nBerkas TIDAK dimasukkan ke sampah dan akan hilang selamanya.";
+    
+    showCustomConfirm("🚨 Hapus Permanen Selamanya?", confirmMsg, function() {
+      showToast("Menghapus berkas secara permanen...", "info", 3000);
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, "success");
+
+            var prevLen = activeGeneratedDocs.length;
+            activeGeneratedDocs = activeGeneratedDocs.filter(function(d) {
+              return d.docId !== fileId;
+            });
+            if (activeGeneratedDocs.length !== prevLen) {
+              renderGeneratedDocsList(activeGeneratedDocs);
+              populateReviewSelectDropdown(activeGeneratedDocs);
+            }
+
+            var archiveView = document.getElementById('view_output_archive');
+            if (archiveView && archiveView.style.display !== 'none') {
+              loadDriveOutputFiles();
+            }
+          } else {
+            showToast(res ? res.message : "Gagal menghapus berkas.", "danger");
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast("Error Server Hapus: " + err.message, "danger");
+        })
+        .deleteOutputDocumentPermanently(fileId);
+    });
+  }
+
+  function populateReviewSelectDropdownFromDrive(files) {
+    var sel = document.getElementById('switch_review_doc_select');
+    if (!sel) return;
+    sel.innerHTML = '';
+    files.forEach(function(d) {
+      sel.innerHTML += '<option value="' + d.id + '">' + d.name + '</option>';
+    });
+  }
+
+  function applyPendingMasterRecordIfAny() {
+    var pendingJson = localStorage.getItem('gari_pending_load_akad');
+    if (pendingJson) {
+      try {
+        var pendingRec = JSON.parse(pendingJson);
+        applyMasterDatabaseRecordToForm(pendingRec);
+        return true;
+      } catch (e) {
+        localStorage.removeItem('gari_pending_load_akad');
+      }
+    }
+    return false;
+  }
+
+  function loadMasterDropdowns() {
+    var setFallbackOptions = function(katSelect, skimSelect) {
+      if (katSelect && katSelect.children.length <= 1) {
+        katSelect.innerHTML = 
+          '<option value="ALL">🌐 Semua Kategori Dokumen (ALL)</option>' +
+          '<option value="AKAD_KREDIT">📝 Akad Kredit / Pencairan Baru</option>' +
+          '<option value="ROYA_PELUNASAN">🔓 Pelunasan / Permohonan Roya BPN</option>' +
+          '<option value="AGUNAN_HT">🏠 Pengikatan Agunan / SKMHT / APHT</option>' +
+          '<option value="SURAT_KETERANGAN">📄 Surat Keterangan / Administrasi</option>';
+      }
+      if (skimSelect && skimSelect.children.length <= 1) {
+        skimSelect.innerHTML = 
+          '<option value="ALL">Semua Skim Kredit (ALL)</option>' +
+          '<option value="MIKRO_KREATIVE">Kredit Usaha Mikro</option>' +
+          '<option value="KUR">Kredit Usaha Rakyat (KUR)</option>' +
+          '<option value="RETAIL">Kredit Retail / Komersial</option>' +
+          '<option value="KORPORASI">Kredit Korporasi & Menengah</option>';
+      }
+    };
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        var katSelect = document.getElementById('w_kategori');
+        var skimSelect = document.getElementById('w_skim');
+        if (!katSelect || !skimSelect) return;
+        
+        katSelect.innerHTML = '<option value="ALL">🌐 Semua Kategori Dokumen (ALL)</option>';
+        skimSelect.innerHTML = '<option value="ALL">Semua Skim Kredit (ALL)</option>';
+
+        if (res && res.success) {
+          (res.categories || []).forEach(function(c) {
+            if (c.id !== "ALL") {
+              katSelect.innerHTML += '<option value="' + c.id + '">' + c.label + '</option>';
+            }
+          });
+
+          (res.skims || []).forEach(function(s) {
+            if (s.id !== "ALL") {
+              skimSelect.innerHTML += '<option value="' + s.id + '">' + s.name + '</option>';
+            }
+          });
+        }
+
+        setFallbackOptions(katSelect, skimSelect);
+
+        if (!applyPendingMasterRecordIfAny()) {
+          onCategoryOrSkimChange();
+        }
+      })
+      .withFailureHandler(function(err) {
+        console.error("Gagal muat dropdown: ", err);
+        var katSelect = document.getElementById('w_kategori');
+        var skimSelect = document.getElementById('w_skim');
+        if (!katSelect || !skimSelect) return;
+
+        setFallbackOptions(katSelect, skimSelect);
+        if (!applyPendingMasterRecordIfAny()) {
+          onCategoryOrSkimChange();
+        }
+      })
+      .getAkadFormInitialData();
+  }
+
+  function goToStep(stepNum) {
+    document.querySelectorAll('.dynamic_input_field').forEach(function(input) {
+      var tagKey = input.getAttribute('data-dyn-tag');
+      if (tagKey) dynamicValuesMemory[tagKey] = input.value;
+    });
+
+    var s1 = document.getElementById('wizard_step_1');
+    var s2 = document.getElementById('wizard_step_2');
+    var s3 = document.getElementById('wizard_step_3');
+    if (s1) s1.style.display = (stepNum === 1) ? 'block' : 'none';
+    if (s2) s2.style.display = (stepNum === 2) ? 'block' : 'none';
+    if (s3) s3.style.display = (stepNum === 3) ? 'block' : 'none';
+
+    var b1 = document.getElementById('badge_step_1');
+    var b2 = document.getElementById('badge_step_2');
+    var b3 = document.getElementById('badge_step_3');
+    if (b1) b1.className = 'step-item ' + (stepNum === 1 ? 'active' : 'done');
+    if (b2) b2.className = 'step-item ' + (stepNum === 2 ? 'active' : (stepNum > 2 ? 'done' : ''));
+    if (b3) b3.className = 'step-item ' + (stepNum === 3 ? 'active' : '');
+
+    if (stepNum === 2) {
+      fetchRequiredTagsForSelectedTemplates();
+      runSmartCheck();
+    }
+  }
+
+  function onCategoryOrSkimChange() {
+    var katEl = document.getElementById('w_kategori');
+    var skimEl = document.getElementById('w_skim');
+    
+    var kat = katEl ? katEl.value : 'ALL';
+    var skim = skimEl ? skimEl.value : 'ALL';
+
+    var grpSkim = document.getElementById('group_skim_kredit');
+    if (grpSkim) grpSkim.style.display = (kat === 'AKAD_KREDIT' || kat === 'ALL') ? 'block' : 'none';
+
+    var container = document.getElementById('dynamic_template_checklist');
+    if (!container) return;
+    container.innerHTML = '<div style="color:#0284C7; font-size:12px; padding:10px;">⏳ Mencari template yang sesuai dari Master Builder...</div>';
+
+    var searchInput = document.getElementById('tpl_search_input');
+    if (searchInput) searchInput.value = '';
+    var clearBtn = document.getElementById('btn_clear_search');
+    if (clearBtn) clearBtn.style.display = 'none';
+
+    google.script.run
+      .withSuccessHandler(function(list) {
+        var targetContainer = document.getElementById('dynamic_template_checklist');
+        if (!targetContainer) return;
+        targetContainer.innerHTML = '';
+
+        if (!list || list.length === 0) {
+          targetContainer.innerHTML = '<div style="color:#ef4444; font-size:12px; padding:10px; background:#FEF2F2; border-radius:6px; border:1px solid #FECACA;">⚠️ Belum ada template yang cocok dengan Kategori & Skim ini di Master Catalog Builder.</div>';
+          pendingPreselectDocIds = null;
+          updateSelectedCountBadge();
+          return;
+        }
+
+        var hasCustomPreselect = Array.isArray(pendingPreselectDocIds);
+
+        list.forEach(function(item) {
+          var hasDoc = item.docId && item.docId.trim() !== "";
+          var statusBadge = hasDoc ? "" : ' <span style="color:#EF4444; font-size:10px;">(Doc ID Kosong)</span>';
+          var cleanName = (item.nama || "").replace(/"/g, '&quot;');
+
+          var isChecked = false;
+          if (hasDoc) {
+            if (hasCustomPreselect) {
+              isChecked = pendingPreselectDocIds.indexOf(item.docId.trim()) !== -1;
+            } else {
+              isChecked = true;
+            }
+          }
+
+          targetContainer.innerHTML += 
+            '<div class="chk-item-card tpl-card-item" data-tpl-nama="' + cleanName.toLowerCase() + '">' +
+              '<label style="font-weight:600; cursor:pointer; color:#0F172A; font-size:13px; margin:0; display:flex; align-items:center; gap:8px;">' +
+                '<input type="checkbox" class="tpl_checkbox_item" value="' + item.docId + '" ' + (hasDoc ? (isChecked ? 'checked' : '') : 'disabled') + ' onchange="onTemplateCheckboxChange()"> ' + 
+                '<span>' + item.nama + statusBadge + '</span>' +
+              '</label>' +
+              (hasDoc ? '<button class="btn btn-primary" style="padding:3px 8px; font-size:11px;" onclick="previewSingleTemplateDoc(\'' + item.docId + '\', \'' + cleanName + '\')">👁️ Intip Format</button>' : '') +
+            '</div>';
+        });
+
+        pendingPreselectDocIds = null;
+        filterTemplatesBySearch();
+        updateSelectedCountBadge();
+        fetchRequiredTagsForSelectedTemplates();
+      })
+      .withFailureHandler(function(err) {
+        var targetContainer = document.getElementById('dynamic_template_checklist');
+        if (targetContainer) {
+          targetContainer.innerHTML = '<div style="color:#ef4444; font-size:12px; padding:10px;">❌ Gagal memuat template: ' + err.message + '</div>';
+        }
+        pendingPreselectDocIds = null;
+        updateSelectedCountBadge();
+      })
+      .getMatchingTemplatesForTransaction([kat], [skim]);
+  }
+
+  function filterTemplatesBySearch() {
+    var searchInput = document.getElementById('tpl_search_input');
+    var query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    var clearBtn = document.getElementById('btn_clear_search');
+    if (clearBtn) clearBtn.style.display = query ? 'inline-block' : 'none';
+
+    var cards = document.querySelectorAll('.tpl-card-item');
+    var totalCards = cards.length;
+    var visibleCount = 0;
+
+    cards.forEach(function(card) {
+      var tplName = card.getAttribute('data-tpl-nama') || '';
+      if (!query || tplName.indexOf(query) !== -1) {
+        card.style.display = 'flex';
+        visibleCount++;
+      } else {
+        card.style.display = 'none';
+      }
+    });
+
+    var statText = document.getElementById('tpl_search_stat_text');
+    if (statText) {
+      if (totalCards === 0) statText.innerText = '';
+      else if (query) statText.innerText = 'Menampilkan ' + visibleCount + ' dari ' + totalCards + ' template';
+      else statText.innerText = 'Total ' + totalCards + ' template tersedia';
+    }
+  }
+
+  function clearTemplateSearch() {
+    var searchInput = document.getElementById('tpl_search_input');
+    if (searchInput) {
+      searchInput.value = '';
+      filterTemplatesBySearch();
+      searchInput.focus();
+    }
+  }
+
+  function onTemplateCheckboxChange() {
+    updateSelectedCountBadge();
+    fetchRequiredTagsForSelectedTemplates();
+  }
+
+  function updateSelectedCountBadge() {
+    var checkedBoxes = document.querySelectorAll('.tpl_checkbox_item:checked');
+    var validCount = 0;
+    checkedBoxes.forEach(function(cb) {
+      if (cb.value && cb.value.trim() !== '') validCount++;
+    });
+
+    var badgeText = document.getElementById('selected_count_text');
+    if (badgeText) {
+      badgeText.innerText = validCount;
+    }
+  }
+
+  function toggleSelectAllTemplates(selectState) {
+    var cards = document.querySelectorAll('.tpl-card-item');
+    cards.forEach(function(card) {
+      if (card.style.display !== 'none') {
+        var cb = card.querySelector('.tpl_checkbox_item:not(:disabled)');
+        if (cb) cb.checked = selectState;
+      }
+    });
+    updateSelectedCountBadge();
+    fetchRequiredTagsForSelectedTemplates();
+  }
+
+  function previewSingleTemplateDoc(docId, docName) {
+    if (!docId) { showToast("Template ini belum memiliki Google Doc ID!", "warning"); return; }
+    document.getElementById('modal_title_text').innerText = '👁️ Intip Format Template: ' + docName;
+    document.getElementById('doc_review_iframe').src = 'https://docs.google.com/document/d/' + docId + '/edit?usp=sharing';
+    document.getElementById('preview_modal_overlay').style.display = 'flex';
+  }
+
+  function fetchRequiredTagsForSelectedTemplates() {
+    selectedDocIds = [];
+    document.querySelectorAll('.tpl_checkbox_item:checked').forEach(function(cb) {
+      if (cb.value && cb.value.trim() !== "") selectedDocIds.push(cb.value.trim());
+    });
+
+    if (selectedDocIds.length === 0) {
+      filterFormFieldsByTags([]);
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(function(tags) {
+        currentRequiredTags = tags || [];
+        filterFormFieldsByTags(currentRequiredTags);
+      })
+      .getTemplateRequiredTags(selectedDocIds);
+  }
+
+  function filterFormFieldsByTags(requiredTags) {
+    var tagUpperList = requiredTags.map(function(t) { return String(t).toUpperCase(); });
+
+    document.querySelectorAll('.field-tag-item').forEach(function(el) {
+      var key = el.getAttribute('data-tag-key');
+      if (!key) return;
+      if (tagUpperList.length === 0 || tagUpperList.includes(key.toUpperCase())) {
+        el.style.display = 'block';
+      } else {
+        el.style.display = 'none';
+      }
+    });
+
+    var hasPimpinan = tagUpperList.includes('NAMA_PIMPINAN') || tagUpperList.includes('PEMIMPIN_CABANG');
+    var hasAdk = tagUpperList.includes('NAMA_ADK') || tagUpperList.includes('PENYELIA_ADK');
+    var hasRmk = tagUpperList.includes('NAMA_RMK') || tagUpperList.includes('PENYELIA_RMK');
+    var hasMikro = tagUpperList.includes('NAMA_MIKRO') || tagUpperList.includes('PENYELIA_MIKRO');
+
+    document.querySelectorAll('.pejabat-sub-block').forEach(function(el) {
+      var pType = el.getAttribute('data-pejabat-type');
+      if (tagUpperList.length === 0) {
+        el.style.display = 'block';
+      } else if (pType === 'PIMPINAN') el.style.display = hasPimpinan ? 'block' : 'none';
+      else if (pType === 'ADK') el.style.display = hasAdk ? 'block' : 'none';
+      else if (pType === 'RMK') el.style.display = hasRmk ? 'block' : 'none';
+      else if (pType === 'MIKRO') el.style.display = hasMikro ? 'block' : 'none';
+    });
+
+    var knownTags = [
+      "PLAFON_TEXT", "PLAFON_TERBILANG", "TENOR_BULAN", "NAMA_DEBITUR", "NIK_DEBITUR", "NO_PK", "NO_SPPK", "ALAMAT_DEBITUR", "NO_TELP", "NAMA_USAHA", "SUKU_BUNGA", "JENIS_DEBITUR",
+      "NAMA_PIMPINAN", "JABATAN_PIMPINAN", "NAMA_ADK", "JABATAN_ADK", "NAMA_RMK", "JABATAN_RMK", "NAMA_MIKRO", "JABATAN_MIKRO",
+      "PEMIMPIN_CABANG", "PENYELIA_ADK", "PENYELIA_RMK", "PENYELIA_MIKRO"
+    ];
+
+    document.querySelectorAll('.dynamic_input_field').forEach(function(input) {
+      var tagKey = input.getAttribute('data-dyn-tag');
+      if (tagKey) dynamicValuesMemory[tagKey] = input.value;
+    });
+
+    var extras = tagUpperList.filter(function(t) { return t && !knownTags.includes(t.trim()); });
+    var dynBox = document.getElementById('block_dynamic_fields');
+    var dynContainer = document.getElementById('dynamic_fields_container');
+    if (!dynBox || !dynContainer) return;
+    dynContainer.innerHTML = '';
+
+    if (extras.length > 0) {
+      dynBox.style.display = 'block';
+      extras.forEach(function(tag) {
+        var cleanTag = tag.trim();
+        var savedVal = (dynamicValuesMemory[cleanTag] || "").replace(/"/g, '&quot;');
+        dynContainer.innerHTML += 
+          '<div class="form-group">' +
+            '<label style="font-weight:600; color:#15803D;">' + cleanTag.replace(/_/g, ' ') + '</label>' +
+            '<input type="text" data-dyn-tag="' + cleanTag + '" class="form-control dynamic_input_field" value="' + savedVal + '" placeholder="Isikan {{' + cleanTag + '}}...">' +
+          '</div>';
+      });
+    } else {
+      dynBox.style.display = 'none';
+    }
+  }
+
+  function autoSearchCIF() {
+    var nikEl = document.getElementById('f_nik');
+    var statusEl = document.getElementById('cif_loading_status');
+    var nik = nikEl ? nikEl.value.trim() : "";
+    if (!nik || nik.length < 3) return;
+    if (statusEl) statusEl.innerText = "🔍 Mencari...";
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (statusEl) statusEl.innerText = "";
+        if (res && res.found) {
+          document.getElementById('f_nama').value = res.nama || "";
+          document.getElementById('f_alamat').value = res.alamat || "";
+          document.getElementById('f_telp').value = res.telp || "";
+          document.getElementById('f_jenis_debitur').value = res.jenisDebitur || "PERORANGAN";
+          document.getElementById('f_nama_usaha').value = res.namaUsaha || "";
+          runSmartCheck();
+          showToast("Debitur ditemukan di Master CIF!", "success");
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (statusEl) statusEl.innerText = "";
+        console.warn("Pencarian CIF gagal: ", err);
+      })
+      .searchDebiturCIF(nik);
+  }
+
+  function runSmartCheck() {
+    var jenisEl = document.getElementById('f_jenis_debitur');
+    var alertArea = document.getElementById('smart_alert_area');
+    if (!jenisEl || !alertArea) return;
+
+    var params = {
+      jenisDebitur: jenisEl.value
+    };
+
+    alertArea.innerHTML = '';
+
+    if (typeof google !== 'undefined' && google.script && google.script.run && typeof google.script.run.getSmartComplianceCheck === 'function') {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.alerts && alertArea) {
+            res.alerts.forEach(function(msg) {
+              alertArea.innerHTML += '<div class="toast-alert toast-info">' + msg + '</div>';
+            });
+          }
+        })
+        .getSmartComplianceCheck(params);
+    } else {
+      if (params.jenisDebitur === 'BADAN_USAHA') {
+        alertArea.innerHTML = '<div class="toast-alert toast-info">ℹ️ Debitur Badan Usaha: Pastikan dokumen Akta Pendirian, SK Kemenkumham, & NPWP Perusahaan dilampirkan.</div>';
+      }
+    }
+  }
+
+  function triggerGenerateAndShowList() {
+    selectedDocIds = [];
+    document.querySelectorAll('.tpl_checkbox_item:checked').forEach(function(cb) {
+      if (cb.value && cb.value.trim() !== "") selectedDocIds.push(cb.value.trim());
+    });
+
+    if (selectedDocIds.length === 0) { showToast("Pilih minimal satu template di Langkah 1!", "warning"); return; }
+
+    var userSession = JSON.parse(localStorage.getItem('gari_user_session') || '{}');
+    
+    var pNama = document.getElementById('f_pimpinan_nama').value;
+    var pJab = document.getElementById('f_pimpinan_jabatan').value;
+    var adkNama = document.getElementById('f_adk_nama').value;
+    var adkJab = document.getElementById('f_adk_jabatan').value;
+    var rmkNama = document.getElementById('f_rmk_nama').value;
+    var rmkJab = document.getElementById('f_rmk_jabatan').value;
+    var mikroNama = document.getElementById('f_mikro_nama').value;
+    var mikroJab = document.getElementById('f_mikro_jabatan').value;
+
+    var rawPlafon = document.getElementById('f_plafon') ? document.getElementById('f_plafon').value : 0;
+    var isTerbilangChecked = document.getElementById('f_opt_terbilang') ? document.getElementById('f_opt_terbilang').checked : false;
+    
+    var formattedPlafonText = formatRupiah(rawPlafon);
+    var terbilangText = terbilangIndonesian(rawPlafon);
+
+    if (isTerbilangChecked && rawPlafon > 0) {
+      formattedPlafonText += " (" + terbilangText + ")";
+    }
+
+    var tagsMap = {
+      "NO_PK": document.getElementById('f_no_pk') ? document.getElementById('f_no_pk').value : "-",
+      "NO_SPPK": document.getElementById('f_no_sppk') ? document.getElementById('f_no_sppk').value : "-",
+      "PLAFON_TEXT": formattedPlafonText,
+      "PLAFON_TERBILANG": terbilangText,
+      "TENOR_BULAN": (document.getElementById('f_tenor') ? document.getElementById('f_tenor').value : "12") + " Bulan",
+      "NAMA_DEBITUR": document.getElementById('f_nama').value,
+      "NIK_DEBITUR": document.getElementById('f_nik').value,
+      "ALAMAT_DEBITUR": document.getElementById('f_alamat').value,
+      "NO_TELP": document.getElementById('f_telp').value,
+      "NAMA_USAHA": document.getElementById('f_nama_usaha').value,
+      "JENIS_DEBITUR": document.getElementById('f_jenis_debitur').value,
+      "SUKU_BUNGA": (document.getElementById('f_bunga') ? document.getElementById('f_bunga').value : "0") + "% p.a",
+      
+      "NAMA_PIMPINAN": pNama,
+      "JABATAN_PIMPINAN": pJab,
+      "NAMA_ADK": adkNama,
+      "JABATAN_ADK": adkJab,
+      "NAMA_RMK": rmkNama,
+      "JABATAN_RMK": rmkJab,
+      "NAMA_MIKRO": mikroNama,
+      "JABATAN_MIKRO": mikroJab,
+
+      "PEMIMPIN_CABANG": pNama + " (" + pJab + ")",
+      "PENYELIA_ADK": adkNama + " (" + adkJab + ")",
+      "PENYELIA_RMK": rmkNama + " (" + rmkJab + ")",
+      "PENYELIA_MIKRO": mikroNama + " (" + mikroJab + ")"
+    };
+
+    document.querySelectorAll('.dynamic_input_field').forEach(function(input) {
+      var tagKey = input.getAttribute('data-dyn-tag');
+      if (tagKey) tagsMap[tagKey] = input.value || "-";
+    });
+
+    var sumTotalBiaya = 0;
+    var hasFeeTags = false;
+
+    Object.keys(tagsMap).forEach(function(key) {
+      var val = String(tagsMap[key] || "").trim();
+      var isIdentifier = /NIK|TELP|PHONE|WA|NO_|NOMOR|ID_|TENOR|BUNGA|PROSENTASE|TGL|DATE|TAHUN/i.test(key);
+
+      var cleanNumberStr = val.replace(/[^0-9]/g, '');
+      var numVal = parseFloat(cleanNumberStr);
+
+      if (!isIdentifier && !isNaN(numVal) && numVal > 0 && cleanNumberStr.length > 0 && cleanNumberStr.length <= 15) {
+        var terbilangKey = key + "_TERBILANG";
+        if (!tagsMap[terbilangKey]) {
+          tagsMap[terbilangKey] = terbilangIndonesian(numVal);
+        }
+
+        if (/BIAYA|PROVISI|ADMIN|ASURANSI|MATERAI|NOTARIS|APHT|SKMHT/i.test(key)) {
+          sumTotalBiaya += numVal;
+          hasFeeTags = true;
+        }
+      }
+    });
+
+    if (hasFeeTags && (!tagsMap["TOTAL_BIAYA_KREDIT"] || tagsMap["TOTAL_BIAYA_KREDIT"] === "-")) {
+      tagsMap["TOTAL_BIAYA_KREDIT"] = formatRupiah(sumTotalBiaya);
+      tagsMap["TOTAL_BIAYA_KREDIT_TERBILANG"] = terbilangIndonesian(sumTotalBiaya);
+    }
+
+    var previousIds = activeGeneratedDocs.map(function(d) { return d.docId; });
+
+    var payload = {
+      userId: userSession.userId || "GARI_USER",
+      noPk: document.getElementById('f_no_pk') ? document.getElementById('f_no_pk').value : "",
+      nik: document.getElementById('f_nik').value || "0000000000000000",
+      namaDebitur: document.getElementById('f_nama').value || "DEBITUR",
+      alamat: document.getElementById('f_alamat').value,
+      noTelp: document.getElementById('f_telp').value,
+      namaUsaha: document.getElementById('f_nama_usaha').value,
+      jenisDebitur: document.getElementById('f_jenis_debitur').value,
+      skimKredit: document.getElementById('w_skim') ? document.getElementById('w_skim').value : "ALL",
+      plafon: parseFloat(rawPlafon),
+      tenor: parseInt(document.getElementById('f_tenor') ? document.getElementById('f_tenor').value : 12),
+      sukuBunga: parseFloat(document.getElementById('f_bunga') ? document.getElementById('f_bunga').value : 0),
+      isBadanUsaha: document.getElementById('f_jenis_debitur').value === 'BADAN_USAHA',
+      isSaveRegister: document.getElementById('f_opt_register').checked,
+      selectedDocIds: selectedDocIds,
+      previousGeneratedDocIds: previousIds,
+      dataTags: tagsMap
+    };
+
+    var container = document.getElementById('generated_docs_list_container');
+    var secOutput = document.getElementById('generated_output_section');
+    secOutput.style.display = 'block';
+    container.innerHTML = '<div style="color:#0284C7; font-size:13px; text-align:center; padding:15px;">⏳ Menerbitkan draft berkas dokumen Word... Mohon tunggu.</div>';
+    secOutput.scrollIntoView({ behavior: 'smooth' });
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.status === 'SUCCESS') {
+          activeGeneratedDocs = res.generatedDocs || [];
+          renderGeneratedDocsList(activeGeneratedDocs);
+          populateReviewSelectDropdown(activeGeneratedDocs);
+          showToast("Berhasil menerbitkan " + activeGeneratedDocs.length + " dokumen!", "success");
+        } else {
+          container.innerHTML = '<div style="color:#EF4444; font-size:13px; text-align:center;">❌ ' + res.message + '</div>';
+          showToast(res.message, "danger");
+        }
+      })
+      .withFailureHandler(function(err) {
+        container.innerHTML = '<div style="color:#EF4444; font-size:13px; text-align:center;">❌ Error Server: ' + err.message + '</div>';
+        showToast("Error Server: " + err.message, "danger");
+      })
+      .generateBatchDocsPackage(payload);
+  }
+
+  function renderGeneratedDocsList(docs) {
+    var container = document.getElementById('generated_docs_list_container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (!docs || docs.length === 0) {
+      container.innerHTML = '<div style="color:#64748B; font-size:12px;">Belum ada dokumen yang diterbitkan.</div>';
+      return;
+    }
+
+    docs.forEach(function(doc) {
+      var cleanName = (doc.fileName || "").replace(/"/g, '&quot;');
+      container.innerHTML += 
+        '<div class="doc-output-card">' +
+          '<div>' +
+            '<strong style="font-size:13px; color:#0F172A;">📄 ' + doc.fileName + '</strong>' +
+            '<div style="font-size:11px; color:#64748B;">Format Output Siap Cetak Word (.docx)</div>' +
+          '</div>' +
+          '<div style="display:flex; gap:6px;">' +
+            '<button class="btn btn-primary" style="padding:5px 10px; font-size:11px;" onclick="openReviewModal(\'' + doc.docId + '\', \'' + cleanName + '\')">👁️ Review</button>' +
+            '<button class="btn btn-success" style="padding:5px 10px; font-size:11px; font-weight:bold;" onclick="triggerDirectDownloadDocx(\'' + doc.docId + '\', \'' + cleanName + '\')">📥 Download</button>' +
+            '<button class="btn btn-danger" style="padding:5px 10px; font-size:11px; background:#EF4444;" onclick="confirmAndDeleteDriveFile(\'' + doc.docId + '\', \'' + cleanName + '\')">🗑️ Hapus Permanen</button>' +
+          '</div>' +
+        '</div>';
+    });
+  }
+
+  function populateReviewSelectDropdown(docs) {
+    var sel = document.getElementById('switch_review_doc_select');
+    if (!sel) return;
+    sel.innerHTML = '';
+    docs.forEach(function(d) {
+      sel.innerHTML += '<option value="' + d.docId + '">' + (d.namaDokumen || d.fileName) + '</option>';
+    });
+  }
+
+  function openReviewModal(docId, docName) {
+    if (!docId) return;
+    currentActiveModalDocId = docId;
+    currentActiveModalDocName = docName;
+    document.getElementById('modal_title_text').innerText = '👁️ Modal Review Dokumen: ' + docName;
+    document.getElementById('doc_review_iframe').src = 'https://docs.google.com/document/d/' + docId + '/edit?usp=sharing';
+    
+    var sel = document.getElementById('switch_review_doc_select');
+    if (sel) sel.value = docId;
+    document.getElementById('preview_modal_overlay').style.display = 'flex';
+  }
+
+  function switchReviewDoc(docId) {
+    if (!docId) return;
+    var sel = document.getElementById('switch_review_doc_select');
+    var label = (sel && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].text : "Dokumen Akad";
+    openReviewModal(docId, label);
+  }
+
+  function closePreviewModal() {
+    document.getElementById('preview_modal_overlay').style.display = 'none';
+  }
+
+  function triggerDirectDownloadDocx(docId, fileName) {
+    if (!docId) return;
+    showToast("Menyiapkan berkas Word (.docx)... Mohon tunggu.", "info", 4000);
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.success) {
+          var mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+          var downloadUrl = "data:" + mime + ";base64," + res.base64Data;
+          var a = document.createElement('a');
+          a.href = downloadUrl;
+          a.download = res.fileName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast("Berkas berhasil diunduh!", "success");
+        } else {
+          showToast(res.message, "danger");
+        }
+      })
+      .withFailureHandler(function(err) {
+        showToast("Error Server Download: " + err.message, "danger");
+      })
+      .downloadSingleDocxFile(docId, fileName);
+  }
+
+  function triggerDirectDownloadActiveModalDoc() {
+    if (currentActiveModalDocId) {
+      triggerDirectDownloadDocx(currentActiveModalDocId, currentActiveModalDocName);
+    }
+  }
+</script>

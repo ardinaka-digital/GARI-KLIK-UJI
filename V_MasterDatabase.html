@@ -1,0 +1,324 @@
+<!-- ============================================================================
+FILE: V_MasterDatabase.html (UPGRADED - SAFE TAB NAVIGATION & DYNAMIC TAG DETAIL)
+DESKRIPSI: Halaman Master Database Isian Form Akad Kredit.
+           Menyimpan riwayat pengisian parameter debitur, dokumen tercentang,
+           dan tag dinamis agar dapat dipanggil kembali & disesuaikan otomatis.
+============================================================================ -->
+
+<style>
+  .mdb-navbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #0F172A; color: #FFFFFF; padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+  .mdb-filter-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #FFFFFF; padding: 12px 14px; border-radius: 10px; border: 1px solid #E2E8F0; margin-bottom: 14px; }
+  .mdb-search-wrap { position: relative; flex: 1; min-width: 240px; }
+  .mdb-search-input { width: 100%; padding: 8px 12px 8px 34px; border-radius: 8px; border: 1px solid #CBD5E1; font-size: 12.5px; outline: none; transition: 0.2s; }
+  .mdb-search-input:focus { border-color: #0284C7; box-shadow: 0 0 0 3px rgba(2,132,199,0.15); }
+  .mdb-search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #94A3B8; font-size: 13px; }
+
+  .mdb-record-card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 4px solid #0284C7; border-radius: 9px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; transition: all 0.18s ease; box-shadow: 0 2px 4px rgba(0,0,0,0.03); }
+  .mdb-record-card:hover { border-color: #0284C7; background: #F0F9FF; transform: translateY(-1px); box-shadow: 0 6px 12px rgba(2,132,199,0.1); }
+
+  .mdb-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+  .mdb-badge-blue { background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; }
+  .mdb-badge-green { background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0; }
+  .mdb-badge-slate { background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; }
+
+  /* Detail Preview Modal */
+  .mdb-modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(4px); display: none; justify-content: center; align-items: center; z-index: 20005; }
+  .mdb-modal-box { background: #FFFFFF; width: 92%; max-width: 680px; max-height: 85vh; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); }
+  .mdb-modal-head { background: #0F172A; color: #FFFFFF; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+  .mdb-modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; font-size: 12.5px; color: #1E293B; }
+  .mdb-modal-foot { background: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px; }
+  .mdb-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-top: 10px; }
+  .mdb-kv-item { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 7px 10px; }
+</style>
+
+<!-- TOP NAVBAR -->
+<div class="mdb-navbar">
+  <div>
+    <strong style="font-size: 15px; color: #38BDF8;">🗄️ Master Database Pengisian Akad Kredit</strong>
+    <div style="font-size: 11px; color: #94A3B8;">Klik salah satu data debitur untuk memuat otomatis ke Form Akad beserta centang dokumennya</div>
+  </div>
+  <div style="display: flex; gap: 8px;">
+    <button class="btn btn-primary" style="background: #0284C7; font-size: 12px; padding: 7px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="loadMasterDatabaseList()">
+      🔄 Refresh Database
+    </button>
+    <button class="btn btn-success" style="font-size: 12px; padding: 7px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="navigateBackToFormAkad()">
+      📝 Buka Form Akad
+    </button>
+  </div>
+</div>
+
+<!-- FILTER & SEARCH BAR -->
+<div class="mdb-filter-bar">
+  <div class="mdb-search-wrap">
+    <span class="mdb-search-icon">🔍</span>
+    <input type="text" id="mdb_search_input" class="mdb-search-input" placeholder="Cari Nama Debitur, NIK, Nomor PK, Nomor SPPK, atau Nama Usaha..." oninput="filterMasterDatabaseRecords()">
+  </div>
+  <select id="mdb_filter_kategori" class="form-control" style="width: 220px; font-size: 12px;" onchange="filterMasterDatabaseRecords()">
+    <option value="ALL">Semua Kategori Transaksi</option>
+    <option value="AKAD_KREDIT">Akad Kredit / Pencairan</option>
+    <option value="ROYA_PELUNASAN">Pelunasan / Roya BPN</option>
+    <option value="AGUNAN_HT">Pengikatan Agunan / HT</option>
+    <option value="SURAT_KETERANGAN">Surat Keterangan</option>
+  </select>
+  <span id="mdb_count_stat" class="mdb-badge mdb-badge-blue">0 Data Tersimpan</span>
+</div>
+
+<!-- LIST CONTAINER -->
+<div id="mdb_records_container" style="min-height: 280px; max-height: 580px; overflow-y: auto; padding-right: 4px;">
+  <div style="text-align: center; color: #64748B; font-size: 12.5px; padding: 30px;">
+    ⏳ Memuat riwayat pengisian dari Master Database...
+  </div>
+</div>
+
+<!-- MODAL DETAIL ISIAN TERSIMPAN -->
+<div id="mdb_detail_modal" class="mdb-modal-overlay">
+  <div class="mdb-modal-box">
+    <div class="mdb-modal-head">
+      <strong style="font-size: 14px; color: #38BDF8;" id="mdb_detail_title">📋 Detail Parameter Tersimpan</strong>
+      <button class="btn btn-danger" style="padding: 4px 10px; font-size: 11px;" onclick="closeMdbDetailModal()">✕ Tutup</button>
+    </div>
+    <div class="mdb-modal-body" id="mdb_detail_body"></div>
+    <div class="mdb-modal-foot">
+      <button class="btn btn-danger" style="background: #64748B; font-size: 12px; padding: 6px 14px;" onclick="closeMdbDetailModal()">Batal</button>
+      <button class="btn btn-success" id="mdb_detail_btn_use" style="font-size: 12px; padding: 6px 16px; font-weight: bold;">
+        ⚡ Pakai & Isi Otomatis ke Form Akad
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var masterDatabaseRecordsCache = [];
+
+  (function initMasterDatabaseView() {
+    loadMasterDatabaseList();
+  })();
+
+  function mdbNotify(msg, type) {
+    if (typeof showToast === 'function') {
+      showToast(msg, type || 'info');
+    } else {
+      console.log('[' + (type || 'info') + '] ' + msg);
+    }
+  }
+
+  function formatRupiahMdb(angka) {
+    var num = parseFloat(angka) || 0;
+    return "Rp " + num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+
+  function loadMasterDatabaseList() {
+    var container = document.getElementById('mdb_records_container');
+    if (container) {
+      container.innerHTML = '<div style="text-align:center; color:#0284C7; font-size:12.5px; padding:30px;">⏳ Membaca Master Database dari Google Sheets...</div>';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        var targetContainer = document.getElementById('mdb_records_container');
+        if (!targetContainer) return;
+
+        if (res && res.success) {
+          masterDatabaseRecordsCache = res.records || [];
+          renderMasterDatabaseRecords(masterDatabaseRecordsCache);
+        } else {
+          targetContainer.innerHTML = '<div style="color:#EF4444; text-align:center; padding:20px;">❌ ' + (res ? res.message : 'Gagal memuat database') + '</div>';
+        }
+      })
+      .withFailureHandler(function(err) {
+        var targetContainer = document.getElementById('mdb_records_container');
+        if (targetContainer) {
+          targetContainer.innerHTML = '<div style="color:#EF4444; text-align:center; padding:20px;">❌ Error Server: ' + err.message + '</div>';
+        }
+      })
+      .getAllMasterDatabaseAkad();
+  }
+
+  function renderMasterDatabaseRecords(records) {
+    var container = document.getElementById('mdb_records_container');
+    if (!container) return;
+
+    var stat = document.getElementById('mdb_count_stat');
+    if (stat) stat.innerText = records.length + " Data Tersimpan";
+
+    if (!records || records.length === 0) {
+      container.innerHTML =
+        '<div style="text-align:center; padding:36px 20px; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:10px; color:#64748B;">' +
+          '<div style="font-size:28px; margin-bottom:8px;">📭</div>' +
+          '<strong>Belum ada data pengisian tersimpan di Master Database.</strong>' +
+          '<div style="font-size:12px; margin-top:4px;">Setiap kali Anda mengisi & menyimpan/menerbitkan Form Akad, datanya akan otomatis masuk ke sini.</div>' +
+        '</div>';
+      return;
+    }
+
+    var html = '';
+    records.forEach(function(rec) {
+      var safeId = String(rec.idRecord || '').replace(/'/g, "\\'");
+      var usahaInfo = rec.namaUsaha ? ' • 🏢 ' + rec.namaUsaha : '';
+      var pkInfo = rec.noPk ? 'PK: ' + rec.noPk : (rec.noSppk ? 'SPPK: ' + rec.noSppk : 'Tanpa No. PK');
+
+      html +=
+        '<div class="mdb-record-card" onclick="useMasterRecordInFormAkad(\'' + safeId + '\')">' +
+          '<div style="flex: 1; min-width: 260px;">' +
+            '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:5px;">' +
+              '<strong style="font-size:14px; color:#0F172A;">👤 ' + rec.namaDebitur + '</strong>' +
+              '<span class="mdb-badge mdb-badge-slate">NIK: ' + (rec.nik || '-') + '</span>' +
+              '<span class="mdb-badge mdb-badge-blue">📌 ' + (rec.jumlahDokumen || 0) + ' Dokumen Tercentang</span>' +
+              '<span class="mdb-badge mdb-badge-green">💰 ' + formatRupiahMdb(rec.plafon) + '</span>' +
+            '</div>' +
+            '<div style="font-size:11.5px; color:#475569; display:flex; flex-wrap:wrap; gap:10px;">' +
+              '<span>📄 <strong>' + pkInfo + '</strong>' + usahaInfo + '</span>' +
+              '<span>🏷️ Kategori: ' + rec.kategori + ' (' + rec.skim + ')</span>' +
+              '<span>🕒 Update: ' + rec.tanggalUpdate + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex; gap:6px; align-items:center;" onclick="event.stopPropagation()">' +
+            '<button class="btn btn-primary" style="padding:6px 12px; font-size:11.5px; font-weight:bold; background:#0284C7;" onclick="useMasterRecordInFormAkad(\'' + safeId + '\')">' +
+              '⚡ Pakai & Isi Form' +
+            '</button>' +
+            '<button class="btn btn-primary" style="padding:6px 10px; font-size:11.5px; background:#334155;" onclick="openMdbDetailModal(\'' + safeId + '\')">' +
+              '👁️ Detail' +
+            '</button>' +
+            '<button class="btn btn-danger" style="padding:6px 10px; font-size:11.5px; background:#EF4444;" onclick="confirmDeleteMasterRecord(\'' + safeId + '\')">' +
+              '🗑️' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+    });
+
+    container.innerHTML = html;
+  }
+
+  function filterMasterDatabaseRecords() {
+    var searchEl = document.getElementById('mdb_search_input');
+    var katEl = document.getElementById('mdb_filter_kategori');
+    var q = (searchEl ? searchEl.value : '').toLowerCase().trim();
+    var kat = katEl ? katEl.value : 'ALL';
+
+    var filtered = masterDatabaseRecordsCache.filter(function(rec) {
+      var matchKat = (kat === 'ALL') || (rec.kategori === kat);
+      if (!matchKat) return false;
+      if (!q) return true;
+
+      var hay = [
+        rec.namaDebitur, rec.nik, rec.noPk, rec.noSppk, rec.namaUsaha, rec.idRecord
+      ].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+
+    renderMasterDatabaseRecords(filtered);
+  }
+
+  function openMdbDetailModal(idRecord) {
+    var rec = masterDatabaseRecordsCache.find(function(r) { return r.idRecord === idRecord; });
+    if (!rec) return;
+
+    document.getElementById('mdb_detail_title').innerText = '📋 Detail Data: ' + rec.namaDebitur + ' (' + rec.idRecord + ')';
+
+    var fd = rec.formData || {};
+    var dyn = fd.dynamicValues || {};
+    var keys = Object.keys(fd).filter(function(k) { return typeof fd[k] !== 'object'; });
+    var dynKeys = Object.keys(dyn);
+
+    var gridHtml =
+      '<div style="margin-bottom:10px; font-weight:700; color:#0284C7;">' +
+        'Parameter Utama (' + keys.length + ' Field) &bull; Template Tercentang: ' + (rec.jumlahDokumen || 0) + ' Dokumen' +
+      '</div><div class="mdb-kv-grid">';
+
+    keys.forEach(function(k) {
+      gridHtml +=
+        '<div class="mdb-kv-item">' +
+          '<div style="font-size:10px; color:#64748B; font-weight:700;">' + k + '</div>' +
+          '<div style="font-size:12px; color:#0F172A; font-weight:600; word-break:break-word;">' + (fd[k] !== '' && fd[k] !== null && fd[k] !== undefined ? fd[k] : '-') + '</div>' +
+        '</div>';
+    });
+    gridHtml += '</div>';
+
+    if (dynKeys.length > 0) {
+      gridHtml += '<div style="margin-top:14px; margin-bottom:8px; font-weight:700; color:#15803D;">✨ Tag Khusus Dinamis (' + dynKeys.length + ' Tag):</div><div class="mdb-kv-grid">';
+      dynKeys.forEach(function(dk) {
+        gridHtml +=
+          '<div class="mdb-kv-item" style="background:#F0FDF4; border-color:#BBF7D0;">' +
+            '<div style="font-size:10px; color:#166534; font-weight:700;">{{' + dk + '}}</div>' +
+            '<div style="font-size:12px; color:#0F172A; font-weight:600; word-break:break-word;">' + (dyn[dk] !== '' ? dyn[dk] : '-') + '</div>' +
+          '</div>';
+      });
+      gridHtml += '</div>';
+    }
+
+    document.getElementById('mdb_detail_body').innerHTML = gridHtml;
+    document.getElementById('mdb_detail_btn_use').onclick = function() {
+      closeMdbDetailModal();
+      useMasterRecordInFormAkad(idRecord);
+    };
+    document.getElementById('mdb_detail_modal').style.display = 'flex';
+  }
+
+  function closeMdbDetailModal() {
+    document.getElementById('mdb_detail_modal').style.display = 'none';
+  }
+
+  /**
+   * MENGIRIM DATA KE FORM AKAD, PINDAH KE TAB FORM AKAD, CENTANG DOKUMEN & ISI OTOMATIS
+   */
+  function useMasterRecordInFormAkad(idRecord) {
+    var rec = masterDatabaseRecordsCache.find(function(r) { return r.idRecord === idRecord; });
+    if (!rec) {
+      mdbNotify("Record tidak ditemukan!", "warning");
+      return;
+    }
+
+    try {
+      localStorage.setItem('gari_pending_load_akad', JSON.stringify(rec));
+    } catch (e) {
+      console.warn("Gagal menyimpan gari_pending_load_akad:", e);
+    }
+
+    // Jika DOM Form Akad sudah terpasang di layar, isi langsung; jika belum, pindah ke tab V_FormAkad
+    var formContainer = document.getElementById('wizard_form_container');
+    if (formContainer && typeof window.applyMasterDatabaseRecordToForm === 'function') {
+      window.applyMasterDatabaseRecordToForm(rec);
+    } else {
+      navigateBackToFormAkad();
+    }
+  }
+
+  function navigateBackToFormAkad() {
+    if (typeof loadTab === 'function') {
+      loadTab('V_FormAkad', document.getElementById('nav_V_FormAkad'));
+    } else {
+      var navCandidates = document.querySelectorAll('#nav_V_FormAkad, [onclick*="V_FormAkad"], [data-tab="form_akad"]');
+      if (navCandidates.length > 0) {
+        navCandidates[0].click();
+      }
+    }
+  }
+
+  function confirmDeleteMasterRecord(idRecord) {
+    var rec = masterDatabaseRecordsCache.find(function(r) { return r.idRecord === idRecord; });
+    var label = rec ? rec.namaDebitur : idRecord;
+
+    var doDelete = function() {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            mdbNotify(res.message, "success");
+            loadMasterDatabaseList();
+          } else {
+            mdbNotify(res ? res.message : "Gagal menghapus.", "danger");
+          }
+        })
+        .deleteMasterDatabaseAkad(idRecord);
+    };
+
+    if (typeof showCustomConfirm === 'function') {
+      showCustomConfirm(
+        "🗑️ Hapus Data Master Database?",
+        "Yakin ingin menghapus riwayat pengisian atas nama \"" + label + "\" dari Master Database?",
+        doDelete
+      );
+    } else if (confirm("Hapus data \"" + label + "\" dari Master Database?")) {
+      doDelete();
+    }
+  }
+</script>

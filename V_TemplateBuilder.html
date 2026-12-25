@@ -1,0 +1,1344 @@
+<!-- ============================================================================
+FILE: V_TemplateBuilder.html (UPGRADED NATIVE GOOGLE DOCS WORKSPACE - AUDITED)
+DESKRIPSI: Embedded Google Docs Editor dengan Auto Overwrite Mode, Search Tag & Dokumen,
+           Toggle Sidebar, PIN Verification 123, Error Recovery, dan Safe Escaping.
+============================================================================ -->
+
+<style>
+  /* GLOBAL LOADING OVERLAY */
+  .global-loading-overlay {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(6px);
+    display: none; justify-content: center; align-items: center; z-index: 99999;
+  }
+  .loading-card {
+    background: #FFFFFF; padding: 24px 36px; border-radius: 12px;
+    box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4); text-align: center; color: #0F172A;
+  }
+  .spinner-icon {
+    width: 42px; height: 42px; border: 4px solid #E2E8F0;
+    border-top: 4px solid #0284C7; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px auto;
+  }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+  /* MODAL OVERLAY BUILDER */
+  .builder-modal-overlay {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(4px);
+    display: none; justify-content: center; align-items: center; z-index: 50000;
+  }
+  .builder-modal-box {
+    background: #FFFFFF; width: 92%; max-width: 1100px; height: 88vh;
+    border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* NAVIGATION SUBTAB BAR */
+  .subtab-bar { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 2px solid #E2E8F0; }
+  .subtab-btn { padding: 10px 18px; font-weight: bold; font-size: 13px; color: #64748B; cursor: pointer; border-bottom: 3px solid transparent; }
+  .subtab-btn.active { color: #0284C7; border-bottom-color: #0284C7; }
+
+  /* TOAST NOTIFICATION MELAYANG */
+  #toast_container {
+    position: fixed; bottom: 24px; right: 24px; z-index: 999999; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .toast-item {
+    background: #0F172A; color: #38BDF8; border: 1px solid #0284C7; padding: 10px 16px; border-radius: 6px;
+    font-size: 12px; font-weight: bold; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.4);
+    animation: fadeInToast 0.2s ease, fadeOutToast 0.3s ease 1.7s forwards;
+  }
+  @keyframes fadeInToast { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeOutToast { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(10px); } }
+
+  /* TAG PILLS */
+  .tag-category-pill {
+    padding: 4px 8px; font-size: 11px; font-weight: bold; border-radius: 4px; cursor: pointer; background: #E2E8F0; color: #0F172A; transition: 0.15s;
+  }
+  .tag-category-pill.active { background: #0284C7; color: white; }
+
+  .table-scroll-container {
+    max-height: 380px; overflow-y: auto; border: 1px solid #CBD5E1; border-radius: 6px;
+  }
+
+  /* GOOGLE DOCS WORKSPACE CONTAINER & FULLSCREEN MODE */
+  .workspace-editor-card {
+    transition: all 0.2s ease-in-out;
+  }
+  .workspace-editor-card.fullscreen-active {
+    position: fixed !important; top: 0 !important; left: 0 !important;
+    width: 100vw !important; height: 100vh !important;
+    z-index: 80000 !important; margin: 0 !important; border-radius: 0 !important;
+    background: #0F172A !important; padding: 16px !important; box-sizing: border-box !important;
+    display: flex !important; flex-direction: column !important; overflow: hidden !important;
+  }
+  .workspace-editor-card.fullscreen-active .card-title {
+    color: #38BDF8 !important; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 12px; flex-shrink: 0;
+  }
+  .workspace-editor-card.fullscreen-active .workspace-grid-layout {
+    flex: 1 !important; min-height: 0 !important; height: auto !important;
+  }
+  .workspace-editor-card.fullscreen-active .side-panel-box {
+    background: #1E293B !important; border-color: #334155 !important; color: white !important;
+  }
+  .workspace-editor-card.fullscreen-active .side-panel-title {
+    color: #38BDF8 !important;
+  }
+  .workspace-editor-card.fullscreen-active .meta-box-panel {
+    background: #0F172A !important; border-color: #334155 !important; color: white !important;
+  }
+  .workspace-editor-card.fullscreen-active .meta-box-title {
+    color: #38BDF8 !important;
+  }
+</style>
+
+<!-- TOAST CONTAINER -->
+<div id="toast_container"></div>
+
+<!-- GLOBAL LOADING OVERLAY -->
+<div id="global_loading_overlay" class="global-loading-overlay">
+  <div class="loading-card">
+    <div class="spinner-icon"></div>
+    <strong id="loading_msg_title" style="font-size: 14px; color: #0F172A;">Memproses Data...</strong>
+    <div id="loading_msg_sub" style="font-size: 11.5px; color: #64748B; margin-top: 4px;">Mohon tunggu sebentar...</div>
+  </div>
+</div>
+
+<!-- MODAL HAPUS TEMPLATE DENGAN PIN 123 -->
+<div id="delete_template_modal" class="builder-modal-overlay">
+  <div style="background: white; width: 440px; padding: 24px; border-radius: 12px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
+    <div style="font-size: 36px; margin-bottom: 8px;">⚠️</div>
+    <strong style="font-size: 16px; color: #991B1B;">Peringatan Hapus Permanen Template!</strong>
+    <p style="font-size: 12px; color: #475569; margin-top: 8px; margin-bottom: 12px;">
+      Apakah Anda yakin ingin menghapus template <strong id="del_tpl_name" style="color: #0F172A;">Dokumen</strong>? File akan dihapus PERMANEN dari katalog dan Google Drive.
+    </p>
+    
+    <div style="background: #FEF2F2; border: 1px solid #FCA5A5; padding: 12px; border-radius: 8px; text-align: left; margin-bottom: 16px;">
+      <label style="font-size: 11px; font-weight: bold; color: #991B1B; display: block; margin-bottom: 4px;">🔒 Masukkan PIN Otentikasi Hapus (PIN: 123):</label>
+      <input type="password" id="del_tpl_pin" class="form-control" placeholder="Masukkan PIN 123" style="font-size: 14px; text-align: center; letter-spacing: 3px;" onkeyup="if(event.key==='Enter') submitPendingDeleteTemplate()">
+      <div id="del_tpl_pin_err" style="color: #DC2626; font-size: 11px; font-weight: bold; margin-top: 4px; display: none;">❌ PIN Salah! Silahkan masukkan PIN 123.</div>
+    </div>
+
+    <div style="display: flex; gap: 10px; justify-content: center;">
+      <button class="btn btn-primary" style="background: #64748B;" onclick="closeDeleteTemplateModal()">Batal</button>
+      <button id="del_tpl_confirm_btn" class="btn btn-danger" onclick="confirmDeleteMasterTemplate()">🗑️ Ya, Hapus Permanen</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL HAPUS CUSTOM TAG -->
+<div id="delete_tag_modal" class="builder-modal-overlay">
+  <div style="background: white; width: 440px; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
+    <div style="font-size: 36px; margin-bottom: 8px;">📢</div>
+    <strong style="font-size: 15px; color: #B45309;">Peringatan Hapus Tag Variabel!</strong>
+    <p style="font-size: 12px; color: #475569; margin-top: 8px; margin-bottom: 12px;">
+      Apakah Anda yakin ingin menghapus tag <strong id="del_tag_name" style="color:#0284C7;">{{TAG}}</strong>?
+    </p>
+    <div style="background: #FEF3C7; border: 1px solid #FDE68A; padding: 10px; border-radius: 6px; font-size: 11px; color: #78350F; text-align: left; margin-bottom: 16px;">
+      <strong>⚠️ Disclaimer Dampak Keterikatan:</strong><br>
+      Jika tag ini masih digunakan dalam file template/lampiran lain, kaitannya akan terputus dan tidak terisi otomatis saat generate dokumen.
+    </div>
+    <div style="display: flex; gap: 10px; justify-content: center;">
+      <button class="btn btn-primary" style="background: #64748B;" onclick="closeDeleteTagModal()">Batal</button>
+      <button class="btn btn-danger" onclick="confirmDeleteCustomTag()">🗑️ Ya, Hapus Tag</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PREVIEW INTIP FORMAT DOKUMEN -->
+<div id="builder_preview_modal" class="builder-modal-overlay">
+  <div class="builder-modal-box">
+    <div style="background: #0F172A; color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <strong style="font-size: 14px; color: #38BDF8;" id="modal_doc_title">👁️ Intip Format Dokumen Template</strong>
+        <div style="font-size: 11px; color: #94A3B8;">Mode Pratinjau Google Docs dalam Aplikasi</div>
+      </div>
+      <button class="btn btn-danger" style="padding: 4px 10px; font-size: 12px;" onclick="closeInAppPreviewModal()">✕ Tutup Modal</button>
+    </div>
+    <div style="flex: 1; background: #64748B; padding: 10px;">
+      <iframe id="builder_preview_iframe" style="width: 100%; height: 100%; border: none; background: white; border-radius: 6px;"></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GENERIC INPUT USER -->
+<div id="custom_input_modal" class="builder-modal-overlay">
+  <div style="background: white; width: 420px; padding: 20px; border-radius: 12px; text-align: left; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
+    <strong id="input_modal_title" style="font-size: 15px; color: #0F172A; display: block; margin-bottom: 6px;">Judul Input</strong>
+    <p id="input_modal_subtitle" style="font-size: 12px; color: #64748B; margin-bottom: 12px;">Petunjuk input...</p>
+    
+    <input type="text" id="input_modal_val" class="form-control" style="font-size: 13px; width: 100%; box-sizing: border-box; margin-bottom: 16px;" onkeyup="if(event.key==='Enter') submitCustomInputModal()">
+    
+    <div style="display: flex; gap: 10px; justify-content: flex-end;">
+      <button class="btn btn-primary" style="background: #64748B;" onclick="closeCustomInputModal()">Batal</button>
+      <button class="btn btn-primary" style="background: #0284C7;" onclick="submitCustomInputModal()">💾 Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GENERIC CONFIRMATION / ERROR WARNING -->
+<div id="custom_confirm_modal" class="builder-modal-overlay">
+  <div style="background: white; width: 440px; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
+    <div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>
+    <strong id="confirm_modal_title" style="font-size: 15px; color: #0F172A; display: block; margin-bottom: 8px;">Konfirmasi Aksi</strong>
+    <p id="confirm_modal_msg" style="font-size: 12px; color: #475569; margin-bottom: 16px; text-align: left; line-height: 1.5; white-space: pre-line;"></p>
+    
+    <div style="display: flex; gap: 10px; justify-content: center;">
+      <button id="confirm_modal_cancel_btn" class="btn btn-primary" style="background: #64748B;" onclick="closeCustomConfirmModal()">Batal</button>
+      <button id="confirm_modal_btn" class="btn btn-danger" onclick="submitCustomConfirmModal()">Ya, Lanjutkan</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUB-TAB NAVIGASI HEADER -->
+<div class="subtab-bar">
+  <div class="subtab-btn active" id="subtab_btn_editor" onclick="switchSubTab('editor')">📝 Builder & Editor Template</div>
+  <div class="subtab-btn" id="subtab_btn_old" onclick="switchSubTab('old')">📁 Template Lama (Drive Unregistered)</div>
+  <div class="subtab-btn" id="subtab_btn_master" onclick="switchSubTab('master')">⚙️ Kelola Kategori & Skim Kredit</div>
+</div>
+
+<!-- ============================================================================ -->
+<!-- SUB-TAB 1: BUILDER & EDITOR TEMPLATE -->
+<!-- ============================================================================ -->
+<div id="subtab_view_editor">
+
+  <!-- KATALOG MASTER TEMPLATE -->
+  <div class="card">
+    <div class="card-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+      <span>📊 Master Katalog Template Dokumen</span>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <input type="text" id="catalog_search_input" class="form-control" placeholder="🔍 Ketik nama berkas / ID / kategori..." style="font-size: 11px; padding: 5px 10px; width: 240px;" oninput="filterMasterCatalogTable(this.value)">
+        <button class="btn btn-primary" style="font-size: 11px; padding: 5px 10px;" onclick="loadMasterCatalogTable()">🔄 Refresh Katalog</button>
+      </div>
+    </div>
+    
+    <div class="table-scroll-container">
+      <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left;">
+        <thead style="position: sticky; top: 0; z-index: 10;">
+          <tr style="background: #0F172A; color: white;">
+            <th style="padding: 10px; border: 1px solid #334155;">Nama Dokumen / Lampiran & ID</th>
+            <th style="padding: 10px; border: 1px solid #334155;">Kategori Transaksi</th>
+            <th style="padding: 10px; border: 1px solid #334155;">Skim Kredit (Loan Types)</th>
+            <th style="padding: 10px; border: 1px solid #334155; text-align: center;">Status</th>
+            <th style="padding: 10px; border: 1px solid #334155; text-align: center; width: 170px;">Aksi Pengelolaan</th>
+          </tr>
+        </thead>
+        <tbody id="catalog_table_body">
+          <tr><td colspan="5" style="padding: 15px; text-align: center; color: #64748B;">Memuat data katalog...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- UPLOAD FILE DOKUMEN BARU / TIMPA TEMPLATE -->
+  <div class="card">
+    <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
+      <span>🛠️ Upload File Format Dokumen (.docx / .doc)</span>
+      <span id="active_replace_badge" style="display: none; background: #FEF3C7; color: #92400E; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; border: 1px solid #FCD34D;">
+        ⚠️ Mode Timpa Template Aktif: <span id="badge_active_id"></span>
+        <button onclick="resetActiveEditorState()" style="background:none; border:none; color:#DC2626; font-weight:bold; cursor:pointer; margin-left:6px;" title="Reset ke Mode Upload Baru">✕ Reset</button>
+      </span>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <input type="file" id="docx_file_input" accept=".docx,.doc,.rtf" class="form-control" style="flex:1;">
+      <button class="btn btn-primary" id="btn_upload_docx" onclick="uploadAndProcessDocx()">📤 Upload & Konversi ke Google Docs</button>
+    </div>
+  </div>
+
+  <!-- WORKSPACE EDITOR NATIVE GOOGLE DOCS -->
+  <div id="editor_section_card" class="card workspace-editor-card" style="display: none; border: 2px solid #0284C7; box-sizing: border-box; width: 100%;">
+    
+    <!-- HEADER WORKSPACE WITH TOOLBAR CONTROL BUTTONS -->
+    <div class="card-title" style="color: #0284C7; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span>✏️ Workspace Native Google Docs Editor (Presisi Format 100%)</span>
+      </div>
+      <div style="display: flex; gap: 6px; align-items: center;">
+        <button class="btn btn-primary" style="background: #0F172A; font-size: 11px; padding: 5px 10px;" onclick="toggleAppSidebar()">
+          <span id="sidebar_toggle_icon">◄</span> Sidebar Menu
+        </button>
+        <button class="btn btn-primary" style="font-size: 11px; padding: 5px 10px; background: #0284C7;" onclick="reloadActiveDocIframe()">
+          🔄 Refresh Editor
+        </button>
+        <button class="btn btn-warning" id="btn_fullscreen_toggle" style="font-size: 11px; padding: 5px 12px; font-weight: bold;" onclick="toggleFullscreenWorkspace()">
+          🖥️ Fullscreen Workspace
+        </button>
+      </div>
+    </div>
+
+    <!-- WORKSPACE GRID LAYOUT -->
+    <div class="workspace-grid-layout" style="display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; width: 100%; box-sizing: border-box; align-items: stretch;">
+      
+      <!-- KOLOM KIRI: EMBEDDED GOOGLE DOCS IFRAME EDITOR -->
+      <div style="min-width: 0; width: 100%; height: 100%; display: flex; flex-direction: column;">
+        <div style="width: 100%; flex: 1; min-height: 680px; border: 2px solid #0284C7; border-radius: 8px; overflow: hidden; background: #F1F5F9; box-shadow: inset 0 2px 6px rgba(0,0,0,0.15);">
+          <iframe id="google_docs_embed_iframe" style="width: 100%; height: 100%; border: none;" src="about:blank"></iframe>
+        </div>
+      </div>
+
+      <!-- KOLOM KANAN: PALET TAG & CLASSIFICATION METADATA -->
+      <div style="display: flex; flex-direction: column; gap: 12px; height: 100%; overflow-y: auto; padding-right: 2px;">
+        
+        <!-- PALET KAMUS TAG VARIABEL -->
+        <div class="side-panel-box" style="background: #F8FAFC; padding: 12px; border-radius: 8px; border: 1px solid #CBD5E1; display: flex; flex-direction: column;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <strong class="side-panel-title" style="font-size: 12px; color: #0F172A;">📌 Kamus Tag Variabel:</strong>
+            <button class="btn btn-primary" style="padding: 2px 6px; font-size: 10.5px; background:#16A34A;" onclick="promptNewCustomTag()">+ Custom</button>
+          </div>
+
+          <!-- INPUT SEARCH ENGINE TAG -->
+          <div style="margin-bottom: 8px;">
+            <input type="text" id="tag_search_input" class="form-control" placeholder="🔍 Cari Tag Variabel..." style="font-size: 11px; padding: 4px 8px;" oninput="filterTagsBySearch(this.value)">
+          </div>
+
+          <!-- CATEGORY PILLS -->
+          <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px;">
+            <div class="tag-category-pill active" onclick="switchTagCategoryPill('identitas', this)">👤 ID</div>
+            <div class="tag-category-pill" onclick="switchTagCategoryPill('nominal', this)">💰 Rp</div>
+            <div class="tag-category-pill" onclick="switchTagCategoryPill('agunan', this)">🏠 Agunan</div>
+            <div class="tag-category-pill" onclick="switchTagCategoryPill('internal', this)">🏦 Internal</div>
+            <div class="tag-category-pill" onclick="switchTagCategoryPill('custom', this)">⚡ Custom</div>
+          </div>
+
+          <!-- LIST TAG BUTTONS -->
+          <div id="memory_tags_palette" style="max-height: 250px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 4px;">
+            <span style="font-size: 11px; color: #64748B;">Memuat tag...</span>
+          </div>
+        </div>
+
+        <!-- CLASSIFICATION METADATA MAPPING -->
+        <div class="meta-box-panel" style="background: #E0F2FE; border: 1px solid #BAE6FD; padding: 12px; border-radius: 8px;">
+          <strong class="meta-box-title" style="color: #0369A1; font-size: 12px;">📁 Classification Metadata Mapping:</strong>
+
+          <div class="form-group" style="margin-top: 6px; margin-bottom: 6px;">
+            <label style="font-size: 11px; font-weight: bold;">Nama Dokumen / Lampiran</label>
+            <input type="text" id="cfg_doc_name" class="form-control" style="font-size: 11px;" placeholder="Contoh: Perjanjian Kredit Mikro">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 6px;">
+            <label style="font-size: 11px; font-weight: bold;">Pilih Kategori Transaksi (Multi):</label>
+            <div id="category_checklist_container" style="background:white; border:1px solid #CBD5E1; padding:6px; border-radius:6px; max-height:85px; overflow-y:auto; font-size:11px; color:#0F172A; display:flex; flex-direction:column; gap:3px;"></div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 6px;">
+            <label style="font-size: 11px; font-weight: bold;">Pilih Skim Kredit / Loan Types (Multi):</label>
+            <div id="skim_checklist_container" style="background:white; border:1px solid #CBD5E1; padding:6px; border-radius:6px; max-height:85px; overflow-y:auto; font-size:11px; color:#0F172A; display:flex; flex-direction:column; gap:3px;"></div>
+          </div>
+
+          <button class="btn btn-success" style="width: 100%; padding: 10px; font-size: 12px; font-weight: bold; margin-top: 8px;" onclick="saveTemplateToMasterCatalog()">
+            💾 Simpan Perubahan Template
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ============================================================================ -->
+<!-- SUB-TAB 2: TEMPLATE LAMA (UNREGISTERED DRIVE FILES) -->
+<!-- ============================================================================ -->
+<div id="subtab_view_old" style="display: none;">
+  <div class="card" style="background: #FFFBEB; border: 1px solid #FDE68A;">
+    <div class="card-title" style="color: #92400E; display: flex; justify-content: space-between; align-items: center;">
+      <span>📂 Berkas Template Lama di Google Drive (Tidak Tercatat di Database)</span>
+      <button class="btn btn-primary" style="background: #D97706; font-size: 11px; padding: 4px 10px;" onclick="loadUnregisteredDriveTemplates()">🔄 Pindai Ulang Drive</button>
+    </div>
+    <p style="font-size: 12px; color: #78350F; margin-top: -4px; margin-bottom: 12px;">
+      Daftar berkas Google Docs di Folder Drive yang <strong>belum/tidak terdaftar</strong> pada tabel Master Katalog Spreadsheet. Anda dapat mengaktifkan kembali atau menghapusnya secara permanen dari Google Drive.
+    </p>
+
+    <div class="table-scroll-container">
+      <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; background: white; text-align: left;">
+        <thead style="position: sticky; top: 0; z-index: 10;">
+          <tr style="background: #78350F; color: white;">
+            <th style="padding: 10px; border: 1px solid #92400E;">Doc ID</th>
+            <th style="padding: 10px; border: 1px solid #92400E;">Nama File di Google Drive</th>
+            <th style="padding: 10px; border: 1px solid #92400E;">Terakhir Diperbarui</th>
+            <th style="padding: 10px; border: 1px solid #92400E; text-align: center; width: 220px;">Aksi Pengelolaan</th>
+          </tr>
+        </thead>
+        <tbody id="unregistered_table_body">
+          <tr><td colspan="4" style="padding: 15px; text-align: center; color: #64748B;">Memuat data file dari Google Drive...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================================ -->
+<!-- SUB-TAB 3: KELOLA MASTER KATEGORI & SKIM KREDIT -->
+<!-- ============================================================================ -->
+<div id="subtab_view_master" style="display: none;">
+
+  <div class="card" style="background: #FAF5FF; border: 1px solid #E9D5FF;">
+    <div class="card-title" style="color: #6B21A8; display: flex; justify-content: space-between; align-items: center;">
+      <span>⚙️ Pengelolaan Master Skim Kredit (Loan Types)</span>
+      <button class="btn btn-primary" style="background: #7E22CE; font-size: 11px; padding: 4px 10px;" onclick="promptNewSkimItem()">➕ Tambah Skim Kredit Baru</button>
+    </div>
+    
+    <div class="table-scroll-container">
+      <table style="width: 100%; border-collapse: collapse; font-size: 12px; background: white;">
+        <thead style="position: sticky; top: 0; z-index: 10;">
+          <tr style="background: #581C87; color: white;">
+            <th style="padding: 8px; border: 1px solid #7E22CE;">ID Skim</th>
+            <th style="padding: 8px; border: 1px solid #7E22CE;">Nama Skim Kredit</th>
+            <th style="padding: 8px; border: 1px solid #7E22CE;">Status</th>
+            <th style="padding: 8px; border: 1px solid #7E22CE; text-align: center; width: 140px;">Aksi Pengelolaan</th>
+          </tr>
+        </thead>
+        <tbody id="skim_table_body">
+          <tr><td colspan="4" style="padding: 10px; text-align: center;">Memuat master skim kredit...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="background: #F0FDF4; border: 1px solid #BBF7D0;">
+    <div class="card-title" style="color: #166534; display: flex; justify-content: space-between; align-items: center;">
+      <span>📁 Pengelolaan Master Kategori Transaksi</span>
+      <button class="btn btn-primary" style="background: #166534; font-size: 11px; padding: 4px 10px;" onclick="promptNewCategoryItem()">➕ Tambah Kategori Baru</button>
+    </div>
+    
+    <div class="table-scroll-container">
+      <table style="width: 100%; border-collapse: collapse; font-size: 12px; background: white;">
+        <thead style="position: sticky; top: 0; z-index: 10;">
+          <tr style="background: #14532D; color: white;">
+            <th style="padding: 8px; border: 1px solid #166534;">ID Kategori</th>
+            <th style="padding: 8px; border: 1px solid #166534;">Label Kategori Transaksi</th>
+            <th style="padding: 8px; border: 1px solid #166534; text-align: center; width: 140px;">Aksi Pengelolaan</th>
+          </tr>
+        </thead>
+        <tbody id="category_table_body">
+          <tr><td colspan="3" style="padding: 10px; text-align: center;">Memuat master kategori...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- SCRIPT CONTROLLER V_TEMPLATEBUILDER -->
+<script>
+  var currentDocId = "";
+  var currentEmbedUrl = "";
+  var pendingDeleteDocId = "";
+  var pendingDeleteMode = "master"; // "master" | "unregistered"
+  var pendingDeleteTagKey = "";
+  var isSidebarHidden = false;
+  var isFullscreen = false;
+  var activeTagCategory = "identitas";
+  var globalDictionary = { categorized: {}, custom: [] };
+  var currentSearchKeyword = "";
+  var globalMasterCatalog = [];
+
+  (function initBuilder() {
+    loadMasterCatalogTable();
+    loadMasterSkimsTable();
+    loadMasterCategoriesTable();
+    loadMemoryTagsPalette();
+  })();
+
+  /* ESCAPING HELPERS UNTUK MENCEGAH BROKEN ONCLICK & XSS */
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function escapeJsInAttr(str) {
+    return String(str || "")
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+      .replace(/"/g, "&quot;")
+      .replace(/\r?\n/g, " ");
+  }
+
+  function handleServerFailure(err) {
+    hideLoading();
+    var msg = (err && err.message) ? err.message : String(err || "Terjadi kesalahan koneksi server.");
+    showToast("❌ Server Error: " + msg);
+  }
+
+  function showToast(message) {
+    var container = document.getElementById('toast_container');
+    if (!container) return;
+    var toast = document.createElement('div');
+    toast.className = 'toast-item';
+    toast.innerText = message;
+    container.appendChild(toast);
+    setTimeout(function() {
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }, 2500);
+  }
+
+  function showLoading(title, sub) {
+    document.getElementById('loading_msg_title').innerText = title || "Memproses Data...";
+    document.getElementById('loading_msg_sub').innerText = sub || "Mohon tunggu sebentar...";
+    document.getElementById('global_loading_overlay').style.display = 'flex';
+  }
+
+  function hideLoading() {
+    document.getElementById('global_loading_overlay').style.display = 'none';
+  }
+
+  /* MODAL HELPERS */
+  var customInputCallback = null;
+  function openCustomInputModal(title, subtitle, defaultValue, callback) {
+    document.getElementById('input_modal_title').innerText = title;
+    document.getElementById('input_modal_subtitle').innerText = subtitle || "";
+    var inputEl = document.getElementById('input_modal_val');
+    inputEl.value = defaultValue || "";
+    customInputCallback = callback;
+    document.getElementById('custom_input_modal').style.display = 'flex';
+    setTimeout(function() { inputEl.focus(); }, 100);
+  }
+
+  function closeCustomInputModal() {
+    document.getElementById('custom_input_modal').style.display = 'none';
+    customInputCallback = null;
+  }
+
+  function submitCustomInputModal() {
+    var val = document.getElementById('input_modal_val').value;
+    if (customInputCallback) {
+      var cb = customInputCallback;
+      closeCustomInputModal();
+      cb(val);
+    } else {
+      closeCustomInputModal();
+    }
+  }
+
+  var customConfirmCallback = null;
+  function openCustomConfirmModal(title, msg, confirmBtnText, callback, hideCancelBtn) {
+    document.getElementById('confirm_modal_title').innerText = title;
+    document.getElementById('confirm_modal_msg').innerText = msg;
+    if (confirmBtnText) document.getElementById('confirm_modal_btn').innerText = confirmBtnText;
+    
+    var cancelBtn = document.getElementById('confirm_modal_cancel_btn');
+    cancelBtn.style.display = hideCancelBtn ? 'none' : 'inline-block';
+
+    customConfirmCallback = callback;
+    document.getElementById('custom_confirm_modal').style.display = 'flex';
+  }
+
+  function closeCustomConfirmModal() {
+    document.getElementById('custom_confirm_modal').style.display = 'none';
+    customConfirmCallback = null;
+  }
+
+  function submitCustomConfirmModal() {
+    if (customConfirmCallback) {
+      var cb = customConfirmCallback;
+      closeCustomConfirmModal();
+      cb();
+    } else {
+      closeCustomConfirmModal();
+    }
+  }
+
+  function switchSubTab(tabName) {
+    document.getElementById('subtab_btn_editor').classList.toggle('active', tabName === 'editor');
+    document.getElementById('subtab_btn_old').classList.toggle('active', tabName === 'old');
+    document.getElementById('subtab_btn_master').classList.toggle('active', tabName === 'master');
+    
+    document.getElementById('subtab_view_editor').style.display = (tabName === 'editor') ? 'block' : 'none';
+    document.getElementById('subtab_view_old').style.display = (tabName === 'old') ? 'block' : 'none';
+    document.getElementById('subtab_view_master').style.display = (tabName === 'master') ? 'block' : 'none';
+
+    if (tabName === 'master') {
+      loadMasterSkimsTable();
+      loadMasterCategoriesTable();
+    } else if (tabName === 'old') {
+      loadUnregisteredDriveTemplates();
+    }
+  }
+
+  function toggleAppSidebar() {
+    isSidebarHidden = !isSidebarHidden;
+    var sidebar = document.querySelector('.sidebar');
+    if (sidebar) sidebar.style.display = isSidebarHidden ? 'none' : '';
+    document.getElementById('sidebar_toggle_icon').innerText = isSidebarHidden ? '►' : '◄';
+    showToast(isSidebarHidden ? "🙈 Sidebar Disembunyikan" : "👁️ Sidebar Ditampilkan");
+  }
+
+  function toggleFullscreenWorkspace() {
+    isFullscreen = !isFullscreen;
+    var card = document.getElementById('editor_section_card');
+    var btn = document.getElementById('btn_fullscreen_toggle');
+
+    if (isFullscreen) {
+      card.classList.add('fullscreen-active');
+      btn.innerText = '↩️ Keluar Fullscreen';
+      btn.style.background = '#EF4444';
+      showToast("🖥️ Mode Fullscreen Aktif");
+    } else {
+      card.classList.remove('fullscreen-active');
+      btn.innerText = '🖥️ Fullscreen Workspace';
+      btn.style.background = '#D97706';
+      showToast("↩️ Kembali ke Mode Normal");
+    }
+  }
+
+  function reloadActiveDocIframe() {
+    if (currentEmbedUrl) {
+      document.getElementById('google_docs_embed_iframe').src = currentEmbedUrl;
+      showToast("🔄 Google Docs View Diperbarui!");
+    }
+  }
+
+  function resetActiveEditorState() {
+    currentDocId = "";
+    currentEmbedUrl = "";
+    if (isFullscreen) {
+      toggleFullscreenWorkspace();
+    }
+    document.getElementById('editor_section_card').style.display = 'none';
+    document.getElementById('google_docs_embed_iframe').src = 'about:blank';
+    document.getElementById('cfg_doc_name').value = '';
+    var badge = document.getElementById('active_replace_badge');
+    if (badge) badge.style.display = 'none';
+    showToast("🔄 State Editor Di-reset. Siap Upload Template Baru.");
+  }
+
+  function copyTagToClipboard(tagName) {
+    var tagToken = "{{" + tagName + "}}";
+
+    function fallbackCopyText(text) {
+      var textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.style.position = "fixed";
+      textArea.style.top = "0";
+      textArea.style.left = "0";
+      textArea.style.opacity = "0";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+
+      try {
+        var successful = document.execCommand('copy');
+        if (successful) {
+          showToast("📋 Copied: " + text + " (Tinggal Paste ke Google Doc)");
+        } else {
+          showToast("⚠️ Gagal menyalin tag.");
+        }
+      } catch (err) {
+        showToast("❌ Gagal menyalin tag otomatis.");
+      }
+      document.body.removeChild(textArea);
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(tagToken).then(function() {
+        showToast("📋 Copied: " + tagToken + " (Tinggal Paste ke Google Doc)");
+      }).catch(function() {
+        fallbackCopyText(tagToken);
+      });
+    } else {
+      fallbackCopyText(tagToken);
+    }
+  }
+
+  function filterTagsBySearch(keyword) {
+    currentSearchKeyword = (keyword || "").trim().toLowerCase();
+    renderTagsPalette();
+  }
+
+  function switchTagCategoryPill(cat, el) {
+    activeTagCategory = cat;
+    document.querySelectorAll('.tag-category-pill').forEach(function(p) { p.classList.remove('active'); });
+    if (el) el.classList.add('active');
+    renderTagsPalette();
+  }
+
+  function loadMemoryTagsPalette() {
+    google.script.run
+      .withSuccessHandler(function(dict) {
+        if (dict) {
+          globalDictionary = dict;
+        }
+        renderTagsPalette();
+      })
+      .withFailureHandler(handleServerFailure)
+      .getGlobalTagDictionary();
+  }
+
+  function renderTagsPalette() {
+    var container = document.getElementById('memory_tags_palette');
+    container.innerHTML = '';
+    var tags = [];
+    var isCustomTab = (activeTagCategory === 'custom');
+
+    if (currentSearchKeyword !== "") {
+      var allCombined = [];
+      if (globalDictionary && globalDictionary.categorized) {
+        Object.values(globalDictionary.categorized).forEach(function(arr) {
+          if (Array.isArray(arr)) allCombined = allCombined.concat(arr);
+        });
+      }
+      if (globalDictionary && Array.isArray(globalDictionary.custom)) {
+        allCombined = allCombined.concat(globalDictionary.custom);
+      }
+      tags = Array.from(new Set(allCombined)).filter(function(t) {
+        return String(t).toLowerCase().includes(currentSearchKeyword);
+      });
+    } else {
+      if (isCustomTab) {
+        tags = (globalDictionary && globalDictionary.custom) ? globalDictionary.custom : [];
+      } else if (globalDictionary && globalDictionary.categorized && globalDictionary.categorized[activeTagCategory]) {
+        tags = globalDictionary.categorized[activeTagCategory];
+      }
+    }
+
+    if (!tags || tags.length === 0) {
+      container.innerHTML = '<span style="font-size: 11px; color: #64748B;">Tidak ada tag ditemukan.</span>';
+      return;
+    }
+
+    var customList = (globalDictionary && Array.isArray(globalDictionary.custom)) ? globalDictionary.custom : [];
+
+    tags.forEach(function(tag) {
+      var safeTagAttr = escapeJsInAttr(tag);
+      var safeTagHtml = escapeHtml(tag);
+      var isCustomTagItem = customList.includes(tag);
+      var deleteBtnHtml = isCustomTagItem
+        ? '<span style="color:#EF4444; margin-left:6px; font-weight:bold; cursor:pointer;" onclick="event.stopPropagation(); promptDeleteCustomTag(\'' + safeTagAttr + '\')" title="Hapus Custom Tag">✕</span>'
+        : '';
+      
+      container.innerHTML += 
+        '<button class="btn btn-primary" style="padding: 5px 8px; font-size: 11px; background: #0284C7; text-align: left; display: flex; justify-content: space-between; align-items: center;" onclick="copyTagToClipboard(\'' + safeTagAttr + '\')" title="Klik untuk Salin Token Tag">' +
+          '<span>📋 {{' + safeTagHtml + '}}</span>' + deleteBtnHtml +
+        '</button>';
+    });
+  }
+
+  function promptNewCustomTag() {
+    openCustomInputModal("Tambah Custom Tag Variabel", "Masukkan nama Tag Variabel baru (contoh: NO_REKENING_PINJAMAN):", "", function(newTag) {
+      if (newTag && newTag.trim() !== "") {
+        showLoading("Menyimpan Tag Baru...");
+        google.script.run
+          .withSuccessHandler(function(dict) {
+            hideLoading();
+            if (dict) globalDictionary = dict;
+            renderTagsPalette();
+            showToast("⚡ Tag " + newTag.toUpperCase() + " ditambahkan!");
+          })
+          .withFailureHandler(handleServerFailure)
+          .registerNewCustomTag(newTag);
+      }
+    });
+  }
+
+  function promptDeleteCustomTag(tagKey) {
+    pendingDeleteTagKey = tagKey;
+    document.getElementById('del_tag_name').innerText = "{{" + tagKey + "}}";
+    document.getElementById('delete_tag_modal').style.display = 'flex';
+  }
+
+  function closeDeleteTagModal() {
+    document.getElementById('delete_tag_modal').style.display = 'none';
+  }
+
+  function confirmDeleteCustomTag() {
+    closeDeleteTagModal();
+    showLoading("Menghapus Tag...");
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hideLoading();
+        if (res && res.dictionary) {
+          globalDictionary = res.dictionary;
+        }
+        renderTagsPalette();
+        showToast("🗑️ Tag dihapus dari memori.");
+      })
+      .withFailureHandler(handleServerFailure)
+      .deleteCustomTag(pendingDeleteTagKey);
+  }
+
+  /* KATALOG MASTER TEMPLATE CONTROLLER */
+  function loadMasterCatalogTable() {
+    var tbody = document.getElementById('catalog_table_body');
+    tbody.innerHTML = '<tr><td colspan="5" style="padding: 15px; text-align: center; color: #64748B;">Memuat data...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(function(list) {
+        globalMasterCatalog = list || [];
+        var currentSearch = document.getElementById('catalog_search_input') ? document.getElementById('catalog_search_input').value : '';
+        filterMasterCatalogTable(currentSearch);
+      })
+      .withFailureHandler(function(err) {
+        tbody.innerHTML = '<tr><td colspan="5" style="padding: 15px; text-align: center; color: #EF4444;">Gagal memuat katalog: ' + escapeHtml(err.message) + '</td></tr>';
+      })
+      .getAllMasterTemplates();
+  }
+
+  function filterMasterCatalogTable(keyword) {
+    var kw = (keyword || "").trim().toLowerCase();
+    if (kw === "") {
+      renderMasterCatalogTable(globalMasterCatalog);
+      return;
+    }
+    var filtered = globalMasterCatalog.filter(function(item) {
+      var nameMatch = (item.nama || "").toLowerCase().includes(kw);
+      var idMatch = (item.id || "").toLowerCase().includes(kw);
+      var catMatch = (item.kategori || "").toLowerCase().includes(kw);
+      var catRawMatch = (item.kategoriRaw || "").toLowerCase().includes(kw);
+      var skimMatch = (item.skim || "").toLowerCase().includes(kw);
+      var skimRawMatch = (item.skimRaw || "").toLowerCase().includes(kw);
+      return nameMatch || idMatch || catMatch || catRawMatch || skimMatch || skimRawMatch;
+    });
+    renderMasterCatalogTable(filtered);
+  }
+
+  function renderMasterCatalogTable(list) {
+    var tbody = document.getElementById('catalog_table_body');
+    tbody.innerHTML = '';
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="padding: 15px; text-align: center; color: #EF4444;">Tidak ada template ditemukan.</td></tr>';
+      return;
+    }
+
+    list.forEach(function(item) {
+      var badgeClass = (item.status === 'AKTIF') ? 'background:#D1FAE5; color:#065F46;' : 'background:#FEE2E2; color:#991B1B;';
+      
+      var catArr = item.kategori ? String(item.kategori).split(',') : [];
+      var catHtml = '<ul style="margin: 0; padding-left: 14px; font-size: 11px; color: #0369A1;">';
+      var hasCat = false;
+      catArr.forEach(function(c) {
+        var cleanC = c.trim();
+        if (cleanC) {
+          hasCat = true;
+          catHtml += '<li style="margin-bottom: 2px;"><b>' + escapeHtml(cleanC) + '</b></li>';
+        }
+      });
+      if (!hasCat) catHtml += '<li style="list-style: none;">-</li>';
+      catHtml += '</ul>';
+
+      var skimArr = item.skim ? String(item.skim).split(',') : [];
+      var skimHtml = '<ul style="margin: 0; padding-left: 14px; font-size: 11px; color: #92400E;">';
+      var hasSkim = false;
+      skimArr.forEach(function(s) {
+        var cleanS = s.trim();
+        if (cleanS) {
+          hasSkim = true;
+          skimHtml += '<li style="margin-bottom: 2px;"><b>' + escapeHtml(cleanS) + '</b></li>';
+        }
+      });
+      if (!hasSkim) skimHtml += '<li style="list-style: none;">-</li>';
+      skimHtml += '</ul>';
+
+      var safeDocIdAttr = escapeJsInAttr(item.docId);
+      var safeNameAttr = escapeJsInAttr(item.nama);
+
+      tbody.innerHTML += 
+        '<tr style="border-bottom: 1px solid #E2E8F0;">' +
+          '<td style="padding: 8px 10px; vertical-align: top;">' +
+            '<div style="font-weight: 600; color: #0F172A; font-size: 13px;">' + escapeHtml(item.nama) + '</div>' +
+            '<div style="font-size: 10.5px; color: #64748B; font-weight: normal; margin-top: 3px;">ID: ' + escapeHtml(item.id) + '</div>' +
+          '</td>' +
+          '<td style="padding: 8px 10px; vertical-align: top;">' + catHtml + '</td>' +
+          '<td style="padding: 8px 10px; vertical-align: top;">' + skimHtml + '</td>' +
+          '<td style="padding: 8px; text-align: center; vertical-align: middle;"><span style="padding:2px 8px; border-radius:12px; font-size:11px; font-weight:bold; ' + badgeClass + '">' + escapeHtml(item.status) + '</span></td>' +
+          '<td style="padding: 8px; text-align: center; vertical-align: middle;">' +
+            '<div style="display:flex; gap:4px; justify-content:center;">' +
+              '<button class="btn btn-primary" style="padding:3px 7px; font-size:10.5px;" onclick="loadTemplateForEditing(\'' + safeDocIdAttr + '\')">✏️ Edit</button>' +
+              '<button class="btn btn-primary" style="padding:3px 7px; font-size:10.5px; background:#475569;" onclick="openInAppPreviewModal(\'' + safeDocIdAttr + '\', \'' + safeNameAttr + '\')">👁️ Intip</button>' +
+              '<button class="btn btn-danger" style="padding:3px 7px; font-size:10.5px;" onclick="promptDeleteMasterTemplate(\'' + safeDocIdAttr + '\', \'' + safeNameAttr + '\')">🗑️ Hapus</button>' +
+            '</div>' +
+          '</td>' +
+        '</tr>';
+    });
+  }
+
+  function loadTemplateForEditing(docId) {
+    showLoading("Memuat Template...", "Menghubungkan ke Google Docs Editor...");
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hideLoading();
+        if (res && res.success) {
+          currentDocId = res.docId;
+          currentEmbedUrl = res.embedUrl;
+          
+          document.getElementById('editor_section_card').style.display = 'block';
+          document.getElementById('google_docs_embed_iframe').src = res.embedUrl;
+          document.getElementById('cfg_doc_name').value = (res.meta && res.meta.nama) ? res.meta.nama : "";
+
+          var badge = document.getElementById('active_replace_badge');
+          var badgeId = document.getElementById('badge_active_id');
+          if (badge && badgeId) {
+            badgeId.innerText = (res.meta && res.meta.nama) ? res.meta.nama : res.docId;
+            badge.style.display = 'inline-block';
+          }
+
+          renderCategoryChecklists(res.allCategories, res.meta ? res.meta.kategori : "");
+          renderSkimChecklists(res.allSkims, res.meta ? res.meta.skim : "");
+          
+          if (res.allMemoryTags) {
+            globalDictionary = res.allMemoryTags;
+            renderTagsPalette();
+          }
+
+          document.getElementById('editor_section_card').scrollIntoView({ behavior: 'smooth' });
+        } else {
+          showToast("❌ " + ((res && res.message) ? res.message : "Gagal memuat template."));
+        }
+      })
+      .withFailureHandler(handleServerFailure)
+      .loadTemplateForEditing(docId);
+  }
+
+  function uploadAndProcessDocx() {
+    var fileInput = document.getElementById('docx_file_input');
+    var uploadBtn = document.getElementById('btn_upload_docx');
+    if (!fileInput.files || fileInput.files.length === 0) { 
+      showToast("⚠️ Pilih file Word (.docx, .doc, .rtf) terlebih dahulu!"); 
+      return; 
+    }
+
+    var file = fileInput.files[0];
+    var reader = new FileReader();
+
+    var isReplacing = !!currentDocId;
+    var msgTitle = isReplacing ? "Menimpa Template..." : "Mengunggah & Konversi...";
+    var msgSub = isReplacing ? "Mengonversi file baru & menghapus file lama di Drive..." : "Memproses konversi ke Google Docs & menyimpan ke katalog...";
+
+    if (uploadBtn) uploadBtn.disabled = true;
+    showLoading(msgTitle, msgSub);
+
+    reader.onerror = function() {
+      if (uploadBtn) uploadBtn.disabled = false;
+      hideLoading();
+      showToast("❌ Gagal membaca file lokal dari perangkat.");
+    };
+
+    reader.onload = function(e) {
+      var base64Data = e.target.result.split(',')[1];
+      var payload = {
+        fileName: file.name,
+        base64Content: base64Data,
+        replaceDocId: currentDocId || ""
+      };
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (uploadBtn) uploadBtn.disabled = false;
+          hideLoading();
+          if (res && res.success) {
+            fileInput.value = "";
+            currentDocId = res.docId;
+            currentEmbedUrl = res.embedUrl;
+            document.getElementById('editor_section_card').style.display = 'block';
+            document.getElementById('google_docs_embed_iframe').src = res.embedUrl;
+            document.getElementById('cfg_doc_name').value = file.name.replace(/\.[^/.]+$/, "");
+            
+            var badge = document.getElementById('active_replace_badge');
+            var badgeId = document.getElementById('badge_active_id');
+            if (badge && badgeId) {
+              badgeId.innerText = file.name.replace(/\.[^/.]+$/, "");
+              badge.style.display = 'inline-block';
+            }
+
+            renderCategoryChecklists(res.allCategories, "AKAD_KREDIT");
+            renderSkimChecklists(res.allSkims, "ALL");
+            
+            if (res.allMemoryTags) {
+              globalDictionary = res.allMemoryTags;
+              renderTagsPalette();
+            }
+            loadMasterCatalogTable();
+            showToast(res.message);
+          } else { 
+            showToast("❌ Gagal Mengonversi Dokumen");
+            openCustomConfirmModal(
+              "⚠️ Gagal Upload / Konversi File Word", 
+              ((res && res.message) ? res.message : "Konversi gagal.") + "\n\n💡 Petunjuk:\nBuka file di Microsoft Word -> Pilih 'Save As' -> Simpan sebagai Word Document (.docx) atau Rich Text Format (.rtf), lalu coba upload ulang.", 
+              "Tutup", 
+              function(){}, 
+              true
+            );
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (uploadBtn) uploadBtn.disabled = false;
+          handleServerFailure(err);
+        })
+        .uploadAndConvertDocx(payload);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function saveTemplateToMasterCatalog() {
+    if (!currentDocId) { 
+      showToast("⚠️ Belum ada dokumen yang dipilih!"); 
+      return; 
+    }
+
+    var docName = (document.getElementById('cfg_doc_name').value || "").trim();
+    if (!docName) {
+      showToast("⚠️ Nama Dokumen / Lampiran wajib diisi!");
+      document.getElementById('cfg_doc_name').focus();
+      return;
+    }
+
+    var selectedCats = [];
+    document.querySelectorAll('.cfg_cat_check:checked').forEach(function(cb) { selectedCats.push(cb.value); });
+
+    var selectedSkims = [];
+    document.querySelectorAll('.cfg_skim_check:checked').forEach(function(cb) { selectedSkims.push(cb.value); });
+
+    if (selectedCats.length === 0 || selectedSkims.length === 0) {
+      showToast("⚠️ Pilih minimal 1 Kategori Transaksi & 1 Skim Kredit!");
+      return;
+    }
+
+    showLoading("Menyimpan Template...", "Memperbarui katalog spreadsheet & metadata...");
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hideLoading();
+        if (res && res.success) {
+          var badgeId = document.getElementById('badge_active_id');
+          if (badgeId) badgeId.innerText = docName;
+          showToast("✅ " + res.message);
+          loadMasterCatalogTable();
+        } else { 
+          showToast("❌ " + ((res && res.message) ? res.message : "Gagal menyimpan metadata template.")); 
+        }
+      })
+      .withFailureHandler(handleServerFailure)
+      .saveTemplateToMasterCatalog({
+        docId: currentDocId,
+        namaDokumen: docName,
+        kategoriList: selectedCats,
+        skimList: selectedSkims
+      });
+  }
+
+  function promptDeleteMasterTemplate(docId, docName) {
+    pendingDeleteDocId = docId;
+    pendingDeleteMode = "master";
+    document.getElementById('del_tpl_name').innerText = docName;
+    document.getElementById('del_tpl_pin').value = '';
+    document.getElementById('del_tpl_pin_err').style.display = 'none';
+    document.getElementById('delete_template_modal').style.display = 'flex';
+  }
+
+  function closeDeleteTemplateModal() {
+    document.getElementById('delete_template_modal').style.display = 'none';
+    document.getElementById('del_tpl_pin_err').style.display = 'none';
+  }
+
+  function submitPendingDeleteTemplate() {
+    if (pendingDeleteMode === "unregistered") {
+      confirmDeleteUnregisteredFile();
+    } else {
+      confirmDeleteMasterTemplate();
+    }
+  }
+
+  function confirmDeleteMasterTemplate() {
+    var pinVal = document.getElementById('del_tpl_pin').value.trim();
+    if (pinVal !== "123") {
+      document.getElementById('del_tpl_pin_err').style.display = 'block';
+      return;
+    }
+
+    var targetDocId = pendingDeleteDocId;
+    closeDeleteTemplateModal();
+    showLoading("Menghapus Permanen...", "Menghapus dari Database & Google Drive...");
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hideLoading();
+        showToast((res && res.message) ? res.message : "Proses hapus selesai.");
+        loadMasterCatalogTable();
+        if (res && res.success && currentDocId === targetDocId) {
+          resetActiveEditorState();
+        }
+      })
+      .withFailureHandler(handleServerFailure)
+      .deleteMasterTemplate(targetDocId, pinVal);
+  }
+
+  /* UNREGISTERED DRIVE TEMPLATES CONTROLLER */
+  function loadUnregisteredDriveTemplates() {
+    var tbody = document.getElementById('unregistered_table_body');
+    tbody.innerHTML = '<tr><td colspan="4" style="padding: 15px; text-align: center; color: #64748B;">Memindai folder Google Drive...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tbody.innerHTML = '';
+        if (!res || !res.success) {
+          tbody.innerHTML = '<tr><td colspan="4" style="padding: 15px; text-align: center; color: #EF4444;">' + escapeHtml((res && res.message) ? res.message : 'Gagal memindai Drive.') + '</td></tr>';
+          return;
+        }
+
+        if (!res.files || res.files.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="padding: 15px; text-align: center; color: #16A34A; font-weight: bold;">🎉 Semua file di Google Drive sudah terdaftar di Katalog Master! Tidak ada file tercecer.</td></tr>';
+          return;
+        }
+
+        res.files.forEach(function(item) {
+          var safeDocIdAttr = escapeJsInAttr(item.docId);
+          var safeNameAttr = escapeJsInAttr(item.nama);
+
+          tbody.innerHTML += 
+            '<tr style="border-bottom: 1px solid #FEF3C7;">' +
+              '<td style="padding: 8px; font-weight: bold; font-size:11px; color:#64748B;">' + escapeHtml(item.docId) + '</td>' +
+              '<td style="padding: 8px; font-weight: 600; color:#0F172A;">' + escapeHtml(item.nama) + '</td>' +
+              '<td style="padding: 8px; font-size:11px; color:#475569;">' + escapeHtml(item.lastUpdated) + '</td>' +
+              '<td style="padding: 8px; text-align: center;">' +
+                '<div style="display:flex; gap:4px; justify-content:center;">' +
+                  '<button class="btn btn-success" style="padding:3px 7px; font-size:10.5px;" onclick="promptActivateUnregisteredTemplate(\'' + safeDocIdAttr + '\', \'' + safeNameAttr + '\')">⚡ Aktifkan</button>' +
+                  '<button class="btn btn-primary" style="padding:3px 7px; font-size:10.5px; background:#475569;" onclick="openInAppPreviewModal(\'' + safeDocIdAttr + '\', \'' + safeNameAttr + '\')">👁️ Intip</button>' +
+                  '<button class="btn btn-danger" style="padding:3px 7px; font-size:10.5px;" onclick="promptDeleteUnregisteredFile(\'' + safeDocIdAttr + '\', \'' + safeNameAttr + '\')">🗑️ Hapus</button>' +
+                '</div>' +
+              '</td>' +
+            '</tr>';
+        });
+      })
+      .withFailureHandler(function(err) {
+        tbody.innerHTML = '<tr><td colspan="4" style="padding: 15px; text-align: center; color: #EF4444;">Error Drive: ' + escapeHtml(err.message) + '</td></tr>';
+      })
+      .getUnregisteredDriveTemplates();
+  }
+
+  function promptActivateUnregisteredTemplate(docId, fileName) {
+    var cleanName = String(fileName || "").replace(/^\[MASTER_TEMPLATE\]\s*/i, "");
+    openCustomInputModal("Aktifkan Kembali Template", "Masukkan Nama Dokumen untuk Katalog Master:", cleanName, function(docName) {
+      if (docName && docName.trim() !== "") {
+        showLoading("Mengaktifkan Template...", "Mendaftarkan ke Katalog Master Database...");
+        google.script.run
+          .withSuccessHandler(function(res) {
+            hideLoading();
+            showToast((res && res.message) ? res.message : "Template diaktifkan.");
+            loadUnregisteredDriveTemplates();
+            loadMasterCatalogTable();
+          })
+          .withFailureHandler(handleServerFailure)
+          .activateUnregisteredTemplate(docId, docName.trim());
+      }
+    });
+  }
+
+  function promptDeleteUnregisteredFile(docId, docName) {
+    pendingDeleteDocId = docId;
+    pendingDeleteMode = "unregistered";
+    document.getElementById('del_tpl_name').innerText = docName + " (Berkas Drive Unregistered)";
+    document.getElementById('del_tpl_pin').value = '';
+    document.getElementById('del_tpl_pin_err').style.display = 'none';
+    document.getElementById('delete_template_modal').style.display = 'flex';
+  }
+
+  function confirmDeleteUnregisteredFile() {
+    var pinVal = document.getElementById('del_tpl_pin').value.trim();
+    if (pinVal !== "123") {
+      document.getElementById('del_tpl_pin_err').style.display = 'block';
+      return;
+    }
+
+    var targetDocId = pendingDeleteDocId;
+    closeDeleteTemplateModal();
+    showLoading("Menghapus Permanen...", "Menghapus berkas dari Google Drive...");
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hideLoading();
+        showToast((res && res.message) ? res.message : "Berkas dihapus.");
+        loadUnregisteredDriveTemplates();
+      })
+      .withFailureHandler(handleServerFailure)
+      .deleteUnregisteredFile(targetDocId, pinVal);
+  }
+
+  function openInAppPreviewModal(docId, docName) {
+    if (!docId) return;
+    document.getElementById('modal_doc_title').innerText = '👁️ Intip Format: ' + docName;
+    document.getElementById('builder_preview_iframe').src = 'https://docs.google.com/document/d/' + docId + '/preview';
+    document.getElementById('builder_preview_modal').style.display = 'flex';
+  }
+
+  function closeInAppPreviewModal() {
+    document.getElementById('builder_preview_modal').style.display = 'none';
+    document.getElementById('builder_preview_iframe').src = 'about:blank';
+  }
+
+  function renderCategoryChecklists(allCats, selectedCatStr) {
+    var container = document.getElementById('category_checklist_container');
+    container.innerHTML = '';
+    var selectedArr = (selectedCatStr || "").split(',').map(function(s) { return s.trim(); });
+    if (allCats) {
+      allCats.forEach(function(cat) {
+        var isChecked = selectedArr.includes(cat.id) ? 'checked' : '';
+        container.innerHTML += '<label style="cursor:pointer; display:block;"><input type="checkbox" class="cfg_cat_check" value="' + escapeHtml(cat.id) + '" ' + isChecked + '> ' + escapeHtml(cat.label) + '</label>';
+      });
+    }
+  }
+
+  function renderSkimChecklists(allSkims, selectedSkimStr) {
+    var container = document.getElementById('skim_checklist_container');
+    container.innerHTML = '';
+    var selectedArr = (selectedSkimStr || "").split(',').map(function(s) { return s.trim(); });
+    if (allSkims) {
+      allSkims.forEach(function(skim) {
+        var isChecked = selectedArr.includes(skim.id) ? 'checked' : '';
+        container.innerHTML += '<label style="cursor:pointer; display:block;"><input type="checkbox" class="cfg_skim_check" value="' + escapeHtml(skim.id) + '" ' + isChecked + '> ' + escapeHtml(skim.name) + '</label>';
+      });
+    }
+  }
+
+  /* MASTER SKIM & KATEGORI CONTROLLERS */
+  function loadMasterSkimsTable() {
+    google.script.run
+      .withSuccessHandler(function(skims) {
+        var tbody = document.getElementById('skim_table_body');
+        tbody.innerHTML = '';
+        if (skims && skims.length > 0) {
+          skims.forEach(function(item) {
+            var safeIdAttr = escapeJsInAttr(item.id);
+            var safeNameAttr = escapeJsInAttr(item.name);
+            tbody.innerHTML += 
+              '<tr style="border-bottom: 1px solid #E9D5FF;">' +
+                '<td style="padding: 8px; font-weight: bold;">' + escapeHtml(item.id) + '</td>' +
+                '<td style="padding: 8px;">' + escapeHtml(item.name) + '</td>' +
+                '<td style="padding: 8px; font-weight: bold; color: green;">' + escapeHtml(item.status) + '</td>' +
+                '<td style="padding: 8px; text-align: center;">' +
+                  '<button class="btn btn-primary" style="padding: 2px 6px; font-size: 11px; margin-right: 4px;" onclick="promptEditSkim(\'' + safeIdAttr + '\', \'' + safeNameAttr + '\')">✏️ Edit</button>' +
+                  '<button class="btn btn-danger" style="padding: 2px 6px; font-size: 11px;" onclick="deleteSkimItem(\'' + safeIdAttr + '\')">🗑️ Hapus</button>' +
+                '</td>' +
+              '</tr>';
+          });
+        } else {
+          tbody.innerHTML = '<tr><td colspan="4" style="padding: 10px; text-align: center;">Belum ada skim kredit.</td></tr>';
+        }
+      })
+      .withFailureHandler(handleServerFailure)
+      .getMasterSkimList();
+  }
+
+  function promptNewSkimItem() {
+    openCustomInputModal("Tambah Skim Kredit Baru", "Masukkan Nama Skim Kredit yang ingin ditambahkan:", "", function(name) {
+      if (name && name.trim() !== "") {
+        showLoading("Menyimpan Skim...");
+        google.script.run
+          .withSuccessHandler(function() {
+            hideLoading();
+            showToast("✅ Skim Kredit berhasil disimpan!");
+            loadMasterSkimsTable();
+          })
+          .withFailureHandler(handleServerFailure)
+          .saveMasterSkimItem("", name.trim());
+      }
+    });
+  }
+
+  function promptEditSkim(skimId, oldName) {
+    openCustomInputModal("Edit Skim Kredit", "Ubah Nama Skim Kredit:", oldName, function(newName) {
+      if (newName && newName.trim() !== "" && newName.trim() !== oldName) {
+        showLoading("Memperbarui Skim...");
+        google.script.run
+          .withSuccessHandler(function() {
+            hideLoading();
+            showToast("✅ Skim Kredit berhasil diperbarui!");
+            loadMasterSkimsTable();
+          })
+          .withFailureHandler(handleServerFailure)
+          .saveMasterSkimItem(skimId, newName.trim());
+      }
+    });
+  }
+
+  function deleteSkimItem(skimId) {
+    openCustomConfirmModal("Hapus Skim Kredit", "Apakah Anda yakin ingin menghapus skim kredit ini?", "🗑️ Ya, Hapus", function() {
+      showLoading("Menghapus Skim...");
+      google.script.run
+        .withSuccessHandler(function() {
+          hideLoading();
+          showToast("🗑️ Skim Kredit telah dihapus.");
+          loadMasterSkimsTable();
+        })
+        .withFailureHandler(handleServerFailure)
+        .deleteMasterSkimItem(skimId);
+    });
+  }
+
+  function loadMasterCategoriesTable() {
+    google.script.run
+      .withSuccessHandler(function(cats) {
+        var tbody = document.getElementById('category_table_body');
+        tbody.innerHTML = '';
+        if (cats && cats.length > 0) {
+          cats.forEach(function(item) {
+            var safeIdAttr = escapeJsInAttr(item.id);
+            var safeLabelAttr = escapeJsInAttr(item.label);
+            tbody.innerHTML += 
+              '<tr style="border-bottom: 1px solid #BBF7D0;">' +
+                '<td style="padding: 8px; font-weight: bold;">' + escapeHtml(item.id) + '</td>' +
+                '<td style="padding: 8px;">' + escapeHtml(item.label) + '</td>' +
+                '<td style="padding: 8px; text-align: center;">' +
+                  '<button class="btn btn-primary" style="padding: 2px 6px; font-size: 11px; margin-right: 4px;" onclick="promptEditCategory(\'' + safeIdAttr + '\', \'' + safeLabelAttr + '\')">✏️ Edit</button>' +
+                  '<button class="btn btn-danger" style="padding: 2px 6px; font-size: 11px;" onclick="deleteCategoryItem(\'' + safeIdAttr + '\')">🗑️ Hapus</button>' +
+                '</td>' +
+              '</tr>';
+          });
+        } else {
+          tbody.innerHTML = '<tr><td colspan="3" style="padding: 10px; text-align: center;">Belum ada kategori.</td></tr>';
+        }
+      })
+      .withFailureHandler(handleServerFailure)
+      .getMasterCategories();
+  }
+
+  function promptNewCategoryItem() {
+    openCustomInputModal("Tambah Kategori Transaksi Baru", "Masukkan Nama Kategori Transaksi Baru:", "", function(label) {
+      if (label && label.trim() !== "") {
+        showLoading("Menyimpan Kategori...");
+        google.script.run
+          .withSuccessHandler(function() {
+            hideLoading();
+            showToast("✅ Kategori Transaksi berhasil disimpan!");
+            loadMasterCategoriesTable();
+          })
+          .withFailureHandler(handleServerFailure)
+          .saveMasterCategoryItem("", label.trim());
+      }
+    });
+  }
+
+  function promptEditCategory(catId, oldLabel) {
+    openCustomInputModal("Edit Kategori Transaksi", "Ubah Nama Kategori Transaksi:", oldLabel, function(newLabel) {
+      if (newLabel && newLabel.trim() !== "" && newLabel.trim() !== oldLabel) {
+        showLoading("Memperbarui Kategori...");
+        google.script.run
+          .withSuccessHandler(function() {
+            hideLoading();
+            showToast("✅ Kategori Transaksi berhasil diperbarui!");
+            loadMasterCategoriesTable();
+          })
+          .withFailureHandler(handleServerFailure)
+          .saveMasterCategoryItem(catId, newLabel.trim());
+      }
+    });
+  }
+
+  function deleteCategoryItem(catId) {
+    openCustomConfirmModal("Hapus Kategori Transaksi", "Apakah Anda yakin ingin menghapus kategori transaksi ini?", "🗑️ Ya, Hapus", function() {
+      showLoading("Menghapus Kategori...");
+      google.script.run
+        .withSuccessHandler(function() {
+          hideLoading();
+          showToast("🗑️ Kategori Transaksi telah dihapus.");
+          loadMasterCategoriesTable();
+        })
+        .withFailureHandler(handleServerFailure)
+        .deleteMasterCategoryItem(catId);
+    });
+  }
+</script>
